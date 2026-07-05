@@ -688,9 +688,11 @@ function buildCardElement(p) {
       : p.status==='Waiting'     ? `<span class="badge b-waiting">Waiting</span>`
       : `<span class="badge b-todo">To Do</span>`;
 
+    // Note: pace==='waiting' is intentionally not rendered here — the status
+    // badge above already shows "Waiting" for that case, so a second pace
+    // badge would just duplicate it.
     let paceBadge = pace==='on-track' ? `<span class="badge b-track">On Track</span>`
       : pace==='behind'  ? `<span class="badge b-behind">Behind</span>`
-      : pace==='waiting' ? `<span class="badge b-waiting">⏳ Waiting</span>`
       : '';
 
     // Over-budget is a separate flag from status, shown as its own row
@@ -738,8 +740,8 @@ function buildCardElement(p) {
             <span class="cs-name">${p.name}</span>
             ${statusBadge}${paceBadge}${archivedBadge}
           </div>
-          <div class="cs-sub">${p.team_member||'—'}${p.team?` ·  ${p.team}`:''}${p.pi?` · ${p.pi}`:''}${p.waiting_for?` · ⏳ ${p.waiting_for}`:''}</div>
-          ${p.remarks ? `<div class="cs-remarks"> ${p.remarks}</div>` : ''}
+          <div class="cs-sub">${p.team_member||'—'}${p.team?` · ${p.team}`:''}${p.pi?` · ${p.pi}`:''}${p.waiting_for?` · ⏳ ${p.waiting_for}`:''}</div>
+          ${p.remarks ? `<div class="cs-remarks">${p.remarks}</div>` : ''}
           ${overBudgetRow ? `<div class="cs-over-row">${overBudgetRow}</div>` : ''}
         </div>
         <div class="cs-bar-wrap">
