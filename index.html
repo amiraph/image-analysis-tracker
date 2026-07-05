@@ -166,16 +166,16 @@ main { padding: 20px 32px; max-width: 1400px; margin: 0 auto; display: flex; fle
 .empty-note { grid-column: 1 / -1; padding: 30px; text-align: center; color: var(--muted); font-size: 13px; }
 
 /* ── Compact card summary (collapsed state) ── */
-.card-summary { display: flex; align-items: center; gap: 16px; padding: 12px 20px; cursor: pointer; }
+.card-summary { display: flex; flex-direction: column; gap: 5px; padding: 12px 20px; cursor: pointer; }
 .card-summary:hover { background: #fafbff; }
+.cs-header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cs-chevron { flex: 0 0 10px; color: var(--muted); font-size: 12px; transition: transform .15s ease; }
 .project-card.expanded .cs-chevron { transform: rotate(90deg); }
-.cs-main { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.cs-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cs-name { font-size: 13.5px; font-weight: 700; }
-.cs-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-sub { font-size: 11.5px; color: var(--muted); }
 .cs-over-row { margin-top: 2px; }
-.cs-bar-wrap { flex: 0 0 150px; }
+.cs-progress { display: flex; align-items: center; gap: 14px; margin-top: 2px; }
+.cs-bar-wrap { flex: 1 1 auto; min-width: 0; }
 .cs-mini-bar-track { position: relative; height: 12px; border-radius: 6px; background: var(--green-light); border: 1px solid #bbf7d0; overflow: hidden; }
 .cs-mini-bar-track.over { background: #fee2e2; border-color: #fca5a5; }
 .cs-mini-bar-fill { height: 100%; background: linear-gradient(90deg, #15803d, #22c55e); }
@@ -195,7 +195,7 @@ main { padding: 20px 32px; max-width: 1400px; margin: 0 auto; display: flex; fle
 .b-running { background: #cffafe; color: #0e7490; }
 
 /* ── Remarks (visible when collapsed) ── */
-.cs-remarks { font-size: 11px; color: var(--text); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-remarks { font-size: 11px; color: var(--text); margin-top: 2px; }
 </style>
 </head>
 <body>
@@ -734,23 +734,23 @@ function buildCardElement(p) {
     card.id = `card-${p.id}`;
     card.innerHTML = `
       <div class="card-summary" onclick="toggleExpand('${p.id}')">
-        <span class="cs-chevron">▸</span>
-        <div class="cs-main">
-          <div class="cs-top">
-            <span class="cs-name">${p.name}</span>
-            ${statusBadge}${paceBadge}${archivedBadge}
-          </div>
-          <div class="cs-sub">${p.team_member||'—'}${p.team?` · ${p.team}`:''}${p.pi?` · ${p.pi}`:''}${p.waiting_for?` · ⏳ ${p.waiting_for}`:''}</div>
-          ${p.remarks ? `<div class="cs-remarks">${p.remarks}</div>` : ''}
-          ${overBudgetRow ? `<div class="cs-over-row">${overBudgetRow}</div>` : ''}
+        <div class="cs-header">
+          <span class="cs-chevron">▸</span>
+          <span class="cs-name">${p.name}</span>
+          ${statusBadge}${paceBadge}${archivedBadge}
         </div>
-        <div class="cs-bar-wrap">
-          <div class="cs-mini-bar-track${over?' over':''}">
-            <div class="cs-mini-bar-fill${over?' over-fill':''}" style="width:${Math.min(pct,100)}%;"></div>
+        <div class="cs-sub">${p.team_member||'—'}${p.team?` · ${p.team}`:''}${p.pi?` · ${p.pi}`:''}${p.waiting_for?` · ⏳ ${p.waiting_for}`:''}</div>
+        ${p.remarks ? `<div class="cs-remarks">${p.remarks}</div>` : ''}
+        ${overBudgetRow ? `<div class="cs-over-row">${overBudgetRow}</div>` : ''}
+        <div class="cs-progress">
+          <div class="cs-bar-wrap">
+            <div class="cs-mini-bar-track${over?' over':''}">
+              <div class="cs-mini-bar-fill${over?' over-fill':''}" style="width:${Math.min(pct,100)}%;"></div>
+            </div>
+            <div class="cs-mini-label">${lg.toFixed(1)} / ${p.budget_hrs}h${over?' ⚠':''}</div>
           </div>
-          <div class="cs-mini-label">${lg.toFixed(1)} / ${p.budget_hrs}h${over?' ⚠':''}</div>
+          <div class="cs-deadline ${daysLeftClass}">${daysLeftStr}</div>
         </div>
-        <div class="cs-deadline ${daysLeftClass}">${daysLeftStr}</div>
       </div>
       <div class="card-details">
         <div class="card-main">
