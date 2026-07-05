@@ -738,8 +738,8 @@ function buildCardElement(p) {
             <span class="cs-name">${p.name}</span>
             ${statusBadge}${paceBadge}${archivedBadge}
           </div>
-          <div class="cs-sub">${p.team_member||'—'}${p.team?` · 🎓 ${p.team}`:''}${p.pi?` · ${p.pi}`:''}${p.waiting_for?` · ⏳ ${p.waiting_for}`:''}</div>
-          ${p.remarks ? `<div class="cs-remarks">📝 ${p.remarks}</div>` : ''}
+          <div class="cs-sub">${p.team_member||'—'}${p.team?` ·  ${p.team}`:''}${p.pi?` · ${p.pi}`:''}${p.waiting_for?` · ⏳ ${p.waiting_for}`:''}</div>
+          ${p.remarks ? `<div class="cs-remarks"> ${p.remarks}</div>` : ''}
           ${overBudgetRow ? `<div class="cs-over-row">${overBudgetRow}</div>` : ''}
         </div>
         <div class="cs-bar-wrap">
