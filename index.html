@@ -142,8 +142,9 @@ main { padding: 20px 32px; max-width: 1400px; margin: 0 auto; display: flex; fle
 .modal h3 { font-size: 17px; font-weight: 700; margin-bottom: 20px; }
 .field { margin-bottom: 14px; }
 .field label { font-size: 11px; font-weight: 700; color: var(--muted); display: block; margin-bottom: 5px; text-transform: uppercase; letter-spacing: .05em; }
-.field input, .field select { width: 100%; border: 1.5px solid var(--border); border-radius: 8px; padding: 9px 12px; font-size: 14px; font-family: inherit; background: #fafbfc; }
-.field input:focus, .field select:focus { outline: none; border-color: var(--accent); background: #fff; }
+.field input, .field select, .field textarea { width: 100%; border: 1.5px solid var(--border); border-radius: 8px; padding: 9px 12px; font-size: 14px; font-family: inherit; background: #fafbfc; }
+.field textarea { resize: vertical; }
+.field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--accent); background: #fff; }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .modal-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
 .modal-btns button { border-radius: 8px; padding: 9px 20px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; }
@@ -191,6 +192,10 @@ main { padding: 20px 32px; max-width: 1400px; margin: 0 auto; display: flex; fle
 .b-archived { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
 .b-dev { background: #dbeafe; color: #1e40af; }
 .b-run { background: #ffedd5; color: #c2410c; }
+.b-running { background: #cffafe; color: #0e7490; }
+
+/* ── Remarks (visible when collapsed) ── */
+.cs-remarks { font-size: 11px; color: var(--text); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>
 </head>
 <body>
@@ -219,7 +224,7 @@ main { padding: 20px 32px; max-width: 1400px; margin: 0 auto; display: flex; fle
         <label>Status</label>
         <select id="filter-status" onchange="filterStatus=this.value; render();">
           <option value="all">All Statuses</option>
-          <option>To Do</option><option>In Progress</option><option>Waiting</option><option>Done</option>
+          <option>To Do</option><option>In Development</option><option>Running</option><option>Waiting</option><option>Done</option>
         </select>
       </div>
       <div class="filter-group">
@@ -250,6 +255,7 @@ main { padding: 20px 32px; max-width: 1400px; margin: 0 auto; display: flex; fle
       <div class="field"><label>Team Member</label><input type="text" id="m-team-member"/></div>
     </div>
     <div class="field"><label>Student</label><input type="text" id="m-team" placeholder="Student name"/></div>
+    <div class="field"><label>Remarks</label><textarea id="m-remarks" rows="2" placeholder="Short note shown on the collapsed card"></textarea></div>
     <div class="two-col">
       <div class="field"><label>Start Date</label><input type="text" id="m-start" placeholder="DD/MM/YYYY" maxlength="10" oninput="autoFmtDate(this)"/></div>
       <div class="field"><label>Deadline</label><input type="text" id="m-deadline" placeholder="DD/MM/YYYY" maxlength="10" oninput="autoFmtDate(this)"/></div>
@@ -258,7 +264,7 @@ main { padding: 20px 32px; max-width: 1400px; margin: 0 auto; display: flex; fle
       <div class="field"><label>Budget (hours total)</label><input type="number" id="m-budget" min="1" placeholder="40"/></div>
       <div class="field"><label>Status</label>
         <select id="m-status" onchange="toggleWaitingField()">
-          <option>To Do</option><option>In Progress</option><option>Waiting</option><option>Done</option>
+          <option>To Do</option><option>In Development</option><option>Running</option><option>Waiting</option><option>Done</option>
         </select>
       </div>
     </div>
@@ -296,12 +302,13 @@ let editingId = null;
 let filterStatus = 'all';
 let filterTeamMember = 'all';
 let showArchived = false;
-const STATUS_ORDER = { 'To Do': 0, 'In Progress': 1, 'Waiting': 2, 'Done': 3 };
+const STATUS_ORDER = { 'To Do': 0, 'In Development': 1, 'Running': 2, 'Waiting': 3, 'Done': 4 };
 
 // ── UI state that must survive a re-render (so editing/logging doesn't
 // visually shuffle or collapse cards) ──
 let expandedIds = new Set();
 let openLogIds = new Set();
+let openCommentIds = new Set();
 
 // ── Init ──
 async function init() {
@@ -317,18 +324,21 @@ async function init() {
 }
 
 async function loadData() {
-  const [{ data: projs, error: pe }, { data: logs, error: le }, { data: waits, error: we }] = await Promise.all([
+  const [{ data: projs, error: pe }, { data: logs, error: le }, { data: waits, error: we }, { data: comments, error: ce }] = await Promise.all([
     db.from('projects').select('*').order('created_at'),
     db.from('hour_logs').select('*').order('log_date'),
-    db.from('waiting_periods').select('*').order('start_date')
+    db.from('waiting_periods').select('*').order('start_date'),
+    db.from('comments').select('*').order('comment_date')
   ]);
   if (pe) throw pe;
   if (le) throw le;
   if (we) throw we;
+  if (ce) throw ce;
   projects = projs.map(p => ({
     ...p,
     logs: logs.filter(l => l.project_id === p.id),
-    waiting_periods: (waits || []).filter(w => w.project_id === p.id)
+    waiting_periods: (waits || []).filter(w => w.project_id === p.id),
+    comments: (comments || []).filter(c => c.project_id === p.id)
   }));
 }
 
@@ -378,7 +388,7 @@ function totalWaitingDays(p) {
 
 function paceStatus(p) {
   if (p.status === 'Waiting') return 'waiting';
-  if (p.status !== 'In Progress') return null;
+  if (p.status !== 'In Development' && p.status !== 'Running') return null;
   if (!p.start_date || !p.deadline) return null;
   const today = new Date(); today.setHours(0,0,0,0);
   const start    = new Date(p.start_date);
@@ -673,7 +683,8 @@ function buildCardElement(p) {
     }
 
     let statusBadge = p.status==='Done'        ? `<span class="badge b-done">Done</span>`
-      : p.status==='In Progress' ? `<span class="badge b-inprog">In Progress</span>`
+      : p.status==='In Development' ? `<span class="badge b-inprog">In Development</span>`
+      : p.status==='Running'    ? `<span class="badge b-running">Running</span>`
       : p.status==='Waiting'     ? `<span class="badge b-waiting">Waiting</span>`
       : `<span class="badge b-todo">To Do</span>`;
 
@@ -706,8 +717,15 @@ function buildCardElement(p) {
       </tr>`;
     }).join('');
 
+    const commentRows = [...(p.comments||[])].sort((a,b) => b.comment_date.localeCompare(a.comment_date)).map(c => `
+      <tr>
+        <td style="white-space:nowrap;">${fmtDate(c.comment_date)}</td><td>${c.text}</td>
+        <td><button class="del-log" onclick="deleteComment('${p.id}','${c.id}')">✕</button></td>
+      </tr>`).join('');
+
     const isExpanded = expandedIds.has(p.id);
     const isLogOpen  = openLogIds.has(p.id);
+    const isCommentsOpen = openCommentIds.has(p.id);
 
     const card = document.createElement('div');
     card.className = `project-card${over?' over-budget':''}${p.archived?' is-archived':''}${isExpanded?' expanded':''}`;
@@ -720,7 +738,8 @@ function buildCardElement(p) {
             <span class="cs-name">${p.name}</span>
             ${statusBadge}${paceBadge}${archivedBadge}
           </div>
-          <div class="cs-sub">${p.team_member||'—'}${p.pi?` · ${p.pi}`:''}${p.waiting_for?` · ⏳ ${p.waiting_for}`:''}</div>
+          <div class="cs-sub">${p.team_member||'—'}${p.team?` · 🎓 ${p.team}`:''}${p.pi?` · ${p.pi}`:''}${p.waiting_for?` · ⏳ ${p.waiting_for}`:''}</div>
+          ${p.remarks ? `<div class="cs-remarks">📝 ${p.remarks}</div>` : ''}
           ${overBudgetRow ? `<div class="cs-over-row">${overBudgetRow}</div>` : ''}
         </div>
         <div class="cs-bar-wrap">
@@ -776,6 +795,7 @@ function buildCardElement(p) {
         </div>
         <div class="card-actions">
           <button class="log-toggle-btn${isLogOpen?' active':''}" id="log-btn-${p.id}" onclick="toggleLog('${p.id}')">＋ Log Hours <span style="font-size:11px;color:var(--muted);">(${(p.logs||[]).length} entries)</span></button>
+          <button class="log-toggle-btn${isCommentsOpen?' active':''}" id="comment-btn-${p.id}" onclick="toggleComments('${p.id}')">💬 Comments <span style="font-size:11px;color:var(--muted);">(${(p.comments||[]).length})</span></button>
           <button class="edit-btn" onclick="openEditModal('${p.id}')">✎ Edit</button>
           <button class="edit-btn" onclick="setArchived('${p.id}', ${p.archived ? 'false' : 'true'})">${p.archived ? '↩ Unarchive' : '🗄 Archive'}</button>
           <span class="saving-indicator" id="saving-${p.id}">Saving…</span>
@@ -798,6 +818,17 @@ function buildCardElement(p) {
             <button class="add-log-submit" onclick="addLog('${p.id}')">Log Hours</button>
           </div>
         </div>
+        <div class="log-panel${isCommentsOpen?' open':''}" id="comment-panel-${p.id}">
+          <table class="log-table">
+            <thead><tr><th>Date</th><th>Comment</th><th></th></tr></thead>
+            <tbody>${commentRows||`<tr><td colspan="3" style="color:var(--muted);font-size:12px;font-style:italic;padding:8px 10px;">No comments yet.</td></tr>`}</tbody>
+          </table>
+          <div class="add-log-row">
+            <label>Date<input type="text" id="ci-date-${p.id}" value="${todayDDMMYYYY()}" placeholder="DD/MM/YYYY" maxlength="10" oninput="autoFmtDate(this)" style="width:120px;"/></label>
+            <label>Comment<input type="text" id="ci-text-${p.id}" placeholder="What's the update?" style="width:320px;"/></label>
+            <button class="add-log-submit" onclick="addComment('${p.id}')">Add Comment</button>
+          </div>
+        </div>
       </div>
     `;
     return card;
@@ -808,6 +839,11 @@ function toggleLog(id) {
   if (openLogIds.has(id)) openLogIds.delete(id); else openLogIds.add(id);
   document.getElementById(`log-panel-${id}`).classList.toggle('open');
   document.getElementById(`log-btn-${id}`).classList.toggle('active');
+}
+function toggleComments(id) {
+  if (openCommentIds.has(id)) openCommentIds.delete(id); else openCommentIds.add(id);
+  document.getElementById(`comment-panel-${id}`).classList.toggle('open');
+  document.getElementById(`comment-btn-${id}`).classList.toggle('active');
 }
 function showSaving(id) {
   const el = document.getElementById(`saving-${id}`);
@@ -827,7 +863,7 @@ async function addLog(id) {
   if (error) { alert('Error saving: ' + error.message); return; }
   const p = projects.find(x => x.id === id);
   if (p && p.status === 'To Do') {
-    await db.from('projects').update({ status: 'In Progress' }).eq('id', id);
+    await db.from('projects').update({ status: 'In Development' }).eq('id', id);
   }
   // Keep this card open/expanded through the refresh (state is restored
   // automatically by buildCardElement from expandedIds/openLogIds).
@@ -840,6 +876,27 @@ async function deleteLog(pid, lid) {
   const { error } = await db.from('hour_logs').delete().eq('id', lid);
   if (error) { alert('Error: ' + error.message); return; }
   expandedIds.add(pid); openLogIds.add(pid);
+  await loadData(); render();
+}
+
+// ── Add comment ──
+async function addComment(id) {
+  const rawDate = document.getElementById(`ci-date-${id}`).value;
+  const date = toISO(rawDate);
+  const text = document.getElementById(`ci-text-${id}`).value.trim();
+  if (!date || !text) { alert('Enter a valid date (DD/MM/YYYY) and a comment.'); return; }
+  showSaving(id);
+  const { error } = await db.from('comments').insert({ project_id: id, comment_date: date, text });
+  if (error) { alert('Error saving: ' + error.message); return; }
+  expandedIds.add(id); openCommentIds.add(id);
+  await loadData(); render();
+}
+
+// ── Delete comment ──
+async function deleteComment(pid, cid) {
+  const { error } = await db.from('comments').delete().eq('id', cid);
+  if (error) { alert('Error: ' + error.message); return; }
+  expandedIds.add(pid); openCommentIds.add(pid);
   await loadData(); render();
 }
 
@@ -859,7 +916,7 @@ function toggleWaitingField() {
 function openAddModal() {
   editingId = null;
   document.getElementById('modal-title').textContent = 'Add Project';
-  ['m-name','m-team','m-pi','m-team-member','m-waiting-for','m-deadline','m-quote-no'].forEach(id => document.getElementById(id).value = '');
+  ['m-name','m-team','m-pi','m-team-member','m-waiting-for','m-deadline','m-quote-no','m-remarks'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('waiting-field').style.display = 'none';
   document.getElementById('m-start').value   = todayDDMMYYYY();
   document.getElementById('m-budget').value  = 40;
@@ -877,6 +934,7 @@ function openEditModal(id) {
   document.getElementById('m-pi').value                   = p.pi || '';
   document.getElementById('m-team-member').value          = p.team_member || '';
   document.getElementById('m-team').value                 = p.team || '';
+  document.getElementById('m-remarks').value               = p.remarks || '';
   document.getElementById('m-waiting-for').value          = p.waiting_for || '';
   document.getElementById('m-start').value                = fromISO(p.start_date);
   document.getElementById('m-deadline').value             = fromISO(p.deadline);
@@ -902,6 +960,7 @@ async function saveModal() {
     pi:          document.getElementById('m-pi').value.trim(),
     team_member: document.getElementById('m-team-member').value.trim(),
     team:        document.getElementById('m-team').value.trim(),
+    remarks:     document.getElementById('m-remarks').value.trim(),
     waiting_for: document.getElementById('m-waiting-for').value.trim(),
     start_date:  toISO(document.getElementById('m-start').value),
     deadline:    toISO(document.getElementById('m-deadline').value),
