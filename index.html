@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Image Analysis — Project Logger</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// View mode is applied before first paint so mode-scoped CSS never flashes.
+(function(){var m='AMIR';try{m=localStorage.getItem('ia-view-mode')||m;}catch(e){}if(m!=='AMIR'&&m!=='EILAM')m='AMIR';document.documentElement.dataset.mode=m;})();
+</script>
 <style>
 :root {
   --bg: #f0f2f8; --card: #fff; --border: #e0e4f0; --text: #111827; --muted: #6b7280;
@@ -196,6 +200,12 @@ main { padding: 20px 32px; max-width: 1400px; margin: 0 auto; display: flex; fle
 
 /* ── Remarks (visible when collapsed) ── */
 .cs-remarks { font-size: 11px; color: var(--text); margin-top: 2px; }
+/* ── View mode toggle (AMIR / EILAM) ── */
+.mode-toggle { display: inline-flex; background: rgba(255,255,255,.15); border: 1.5px solid rgba(255,255,255,.35); border-radius: 99px; padding: 2px; }
+.mode-toggle button { background: transparent; border: 0; color: rgba(255,255,255,.8); font: 700 11px/1 'Segoe UI', system-ui, sans-serif; letter-spacing: .06em; padding: 6px 12px; border-radius: 99px; cursor: pointer; }
+.mode-toggle button:hover { color: #fff; }
+.mode-toggle button[aria-pressed="true"] { background: #fff; color: var(--accent); }
+.mode-toggle button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -212,6 +222,10 @@ main { padding: 20px 32px; max-width: 1400px; margin: 0 auto; display: flex; fle
     <span style="background:rgba(255,255,255,.2);color:#fff;font-size:10px;font-weight:700;padding:2px 8px;border-radius:99px;letter-spacing:.05em;">v2</span>
     <span class="date" id="today-lbl"></span>
     <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
+      <div class="mode-toggle" role="group" aria-label="View mode">
+        <button type="button" data-mode-btn="AMIR" onclick="setViewMode('AMIR')">AMIR</button>
+        <button type="button" data-mode-btn="EILAM" onclick="setViewMode('EILAM')">EILAM</button>
+      </div>
       <a href="index.html" style="background:rgba(255,255,255,.3);color:#fff;border:1.5px solid rgba(255,255,255,.6);border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;text-decoration:none;">📋 Projects</a>
       <a href="team.html" style="background:rgba(255,255,255,.15);color:#fff;border:1.5px solid rgba(255,255,255,.3);border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;text-decoration:none;">👥 Team</a>
       <button class="add-btn" style="margin-left:0;" onclick="openAddModal()">+ Add Project</button>
@@ -1009,6 +1023,27 @@ async function deleteProject() {
 document.getElementById('modal-overlay').addEventListener('click', e => {
   if (e.target === e.currentTarget) closeModal();
 });
+
+// ── View mode (AMIR / EILAM) ──
+// Both modes currently render identically. To make them diverge, branch on
+// `viewMode` inside render(), or scope CSS with html[data-mode="EILAM"] ...
+// The choice is stored per browser (localStorage) and shared by both pages.
+const VIEW_MODES = ['AMIR', 'EILAM'];
+let viewMode = document.documentElement.dataset.mode || 'AMIR';
+function syncModeButtons() {
+  document.querySelectorAll('[data-mode-btn]').forEach(b =>
+    b.setAttribute('aria-pressed', String(b.dataset.modeBtn === viewMode)));
+}
+function setViewMode(m) {
+  if (!VIEW_MODES.includes(m) || m === viewMode) return;
+  viewMode = m;
+  document.documentElement.dataset.mode = m;
+  try { localStorage.setItem('ia-view-mode', m); } catch (e) {}
+  syncModeButtons();
+  // Re-render only once data is loaded (the app container is visible).
+  if (document.getElementById('app').style.display !== 'none') render();
+}
+syncModeButtons();
 
 init();
 </script>
