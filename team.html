@@ -475,7 +475,7 @@ function renderTeam() {
       unassigned.map(p => `
         <div class="proj-row">
           <div class="proj-name" title="${p.name}" style="width:180px;">${p.name}</div>
-          <div style="font-size:11px;color:var(--muted);">PI: ${p.pi||'—'} · Student: ${p.team||'—'}</div>
+          <div style="font-size:11px;color:var(--muted);">${MODE_TEXT[viewMode].pi}: ${p.pi||'—'} · ${MODE_TEXT[viewMode].team}: ${p.team||'—'}</div>
           <span class="badge b-todo" style="margin-left:auto;">${p.status}</span>
         </div>`).join('');
     grid.appendChild(uCard);
@@ -492,6 +492,11 @@ function renderTeam() {
 // The choice is stored per browser (localStorage) and shared by both pages.
 const VIEW_MODES = ['AMIR', 'EILAM'];
 let viewMode = document.documentElement.dataset.mode || 'AMIR';
+// Per-mode field labels (keep in sync with index.html).
+const MODE_TEXT = {
+  AMIR:  { pi: 'PI',                   team: 'Student' },
+  EILAM: { pi: 'PI / Dept. / Company', team: 'User' },
+};
 function syncModeButtons() {
   document.querySelectorAll('[data-mode-btn]').forEach(b =>
     b.setAttribute('aria-pressed', String(b.dataset.modeBtn === viewMode)));

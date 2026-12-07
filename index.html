@@ -205,6 +205,9 @@ main { padding: 20px 32px; max-width: 1400px; margin: 0 auto; display: flex; fle
 .mode-toggle button { background: transparent; border: 0; color: rgba(255,255,255,.8); font: 700 11px/1 'Segoe UI', system-ui, sans-serif; letter-spacing: .06em; padding: 6px 12px; border-radius: 99px; cursor: pointer; }
 .mode-toggle button:hover { color: #fff; }
 .mode-toggle button[aria-pressed="true"] { background: #fff; color: var(--accent); }
+.mode-only-note { font-size: 11px; color: var(--amber); margin-top: 4px; }
+/* Elements shown in one view mode only */
+html[data-mode="AMIR"] [data-mode-only="EILAM"], html[data-mode="EILAM"] [data-mode-only="AMIR"] { display: none !important; }
 .mode-toggle button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 </style>
 </head>
@@ -265,10 +268,14 @@ main { padding: 20px 32px; max-width: 1400px; margin: 0 auto; display: flex; fle
     <h3 id="modal-title">Add Project</h3>
     <div class="field"><label>Project Name</label><input type="text" id="m-name" placeholder="e.g. WGA Analysis Dev"/></div>
     <div class="two-col">
-      <div class="field"><label>Researcher / PI</label><input type="text" id="m-pi"/></div>
+      <div class="field"><label id="lbl-pi">Researcher / PI</label><input type="text" id="m-pi"/></div>
       <div class="field"><label>Team Member</label><input type="text" id="m-team-member"/></div>
     </div>
-    <div class="field"><label>Student</label><input type="text" id="m-team" placeholder="Student name"/></div>
+    <div class="field"><label id="lbl-team">Student</label><input type="text" id="m-team" placeholder="Student name"/></div>
+    <div class="field" data-mode-only="EILAM"><label for="m-client-type">Client Type</label>
+      <select id="m-client-type"></select>
+      <div class="mode-only-note" id="client-type-note" style="display:none;">Not saved yet: the database has no client_type column.</div>
+    </div>
     <div class="field"><label>Remarks</label><textarea id="m-remarks" rows="2" placeholder="Short note shown on the collapsed card"></textarea></div>
     <div class="two-col">
       <div class="field"><label>Start Date</label><input type="text" id="m-start" placeholder="DD/MM/YYYY" maxlength="10" oninput="autoFmtDate(this)"/></div>
@@ -328,6 +335,9 @@ let openCommentIds = new Set();
 async function init() {
   try {
     await loadData();
+    const { error: ctErr } = await db.from('projects').select('client_type').limit(1);
+    clientTypeSupported = !ctErr;
+    applyModeText();
     document.getElementById('loading-state').style.display = 'none';
     document.getElementById('app').style.display = 'block';
     document.getElementById('today-lbl').textContent = new Date().toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'long',year:'numeric'});
@@ -938,6 +948,7 @@ function openAddModal() {
   document.getElementById('m-budget').value  = 40;
   document.getElementById('m-status').value  = 'To Do';
   document.getElementById('m-payment').value = 'Quote NA';
+  document.getElementById('m-client-type').value = '';
   document.getElementById('modal-del').style.display = 'none';
   document.getElementById('modal-overlay').classList.add('open');
 }
@@ -958,6 +969,7 @@ function openEditModal(id) {
   document.getElementById('m-status').value               = p.status;
   document.getElementById('m-payment').value              = p.payment;
   document.getElementById('m-quote-no').value              = p.quote_no || '';
+  document.getElementById('m-client-type').value           = p.client_type || '';
   document.getElementById('waiting-field').style.display  = p.status === 'Waiting' ? 'block' : 'none';
   document.getElementById('modal-del').style.display      = '';
   document.getElementById('modal-overlay').classList.add('open');
@@ -985,6 +997,11 @@ async function saveModal() {
     payment:     document.getElementById('m-payment').value,
     quote_no:    document.getElementById('m-quote-no').value.trim()
   };
+  // Only send client_type when the column exists and the field is visible;
+  // an unknown column would make Supabase reject the whole save.
+  if (viewMode === 'EILAM' && clientTypeSupported) {
+    obj.client_type = document.getElementById('m-client-type').value || null;
+  }
 
   if (editingId) {
     const oldProject = projects.find(x => x.id === editingId);
@@ -1030,6 +1047,28 @@ document.getElementById('modal-overlay').addEventListener('click', e => {
 // The choice is stored per browser (localStorage) and shared by both pages.
 const VIEW_MODES = ['AMIR', 'EILAM'];
 let viewMode = document.documentElement.dataset.mode || 'AMIR';
+
+// Per-mode field labels. Add keys here and reference them in applyModeText().
+const MODE_TEXT = {
+  AMIR:  { pi: 'Researcher / PI',      team: 'Student', teamPh: 'Student name' },
+  EILAM: { pi: 'PI / Dept. / Company', team: 'User',    teamPh: 'User name' },
+};
+const CLIENT_TYPES = ['Technion - Internal', 'Academic - External', 'Hospital - Affiliated', 'Hospital - External', 'Industry'];
+let clientTypeSupported = false;  // set in init() by probing the projects table
+
+function applyModeText() {
+  const tx = MODE_TEXT[viewMode];
+  document.getElementById('lbl-pi').textContent = tx.pi;
+  document.getElementById('lbl-team').textContent = tx.team;
+  document.getElementById('m-team').placeholder = tx.teamPh;
+  const sel = document.getElementById('m-client-type');
+  if (!sel.options.length) {
+    sel.innerHTML = '<option value="">Select client type</option>' +
+      CLIENT_TYPES.map(c => `<option value="${c}">${c}</option>`).join('');
+  }
+  sel.disabled = !clientTypeSupported;
+  document.getElementById('client-type-note').style.display = clientTypeSupported ? 'none' : '';
+}
 function syncModeButtons() {
   document.querySelectorAll('[data-mode-btn]').forEach(b =>
     b.setAttribute('aria-pressed', String(b.dataset.modeBtn === viewMode)));
@@ -1040,10 +1079,12 @@ function setViewMode(m) {
   document.documentElement.dataset.mode = m;
   try { localStorage.setItem('ia-view-mode', m); } catch (e) {}
   syncModeButtons();
+  applyModeText();
   // Re-render only once data is loaded (the app container is visible).
   if (document.getElementById('app').style.display !== 'none') render();
 }
 syncModeButtons();
+applyModeText();
 
 init();
 </script>
