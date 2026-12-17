@@ -157,9 +157,10 @@ main { padding: 20px 32px; max-width: 1400px; margin: 0 auto; display: flex; fle
   position: sticky; bottom: 0; background: var(--card); }
 .note-add { display: flex; gap: 8px; }
 .note-add input { flex: 1; }
-/* Secondary button: same surface as the inputs, accent only on the border */
-.note-add button { border: 1.5px solid #c7c4f5; border-radius: 8px; padding: 0 16px; font-size: 13px; font-weight: 500; cursor: pointer; background: #fafbfc; color: var(--text); white-space: nowrap; }
-.note-add button:hover { border-color: var(--accent); background: #fff; }
+/* Plain button styled exactly like the form inputs */
+.note-add button { border: 1.5px solid var(--border); border-radius: 8px; padding: 0 16px; font-size: 13px; font-weight: 500; cursor: pointer; background: #fafbfc; color: var(--text); white-space: nowrap; }
+.note-add button:hover { background: #fff; }
+.note-add button:focus-visible { outline: none; border-color: var(--accent); background: #fff; }
 .note-list { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; }
 .note-item { display: flex; align-items: center; gap: 10px; font-size: 13px; background: #fafbfc; border: 1px solid var(--border); border-radius: 8px; padding: 4px 6px 4px 10px; min-height: 36px; }
 .note-item .nd { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
