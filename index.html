@@ -219,6 +219,7 @@ main { padding: 20px 32px; max-width: 1400px; margin: 0 auto; display: flex; fle
 .b-archived { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
 .b-dev { background: #dbeafe; color: #1e40af; }
 .b-run { background: #ffedd5; color: #c2410c; }
+.b-training { background: #d1fae5; color: #047857; }
 .b-running { background: #cffafe; color: #0e7490; }
 
 /* ── Remarks (visible when collapsed) ── */
@@ -580,11 +581,11 @@ function weeklyBarsHTML(p) {
   const weekMap = {};
   logs.forEach(l => {
     const ws = weekStart(new Date(l.log_date)).getTime();
-    if (!weekMap[ws]) weekMap[ws] = { dev: 0, run: 0 };
-    const key = l.type === 'Run' ? 'run' : 'dev';
+    if (!weekMap[ws]) weekMap[ws] = { dev: 0, run: 0, training: 0 };
+    const key = l.type === 'Run' ? 'run' : l.type === 'Training' ? 'training' : 'dev';
     weekMap[ws][key] += (l.hours || 0);
   });
-  const weekTotal = ws => { const w = weekMap[ws]; return w ? w.dev + w.run : 0; };
+  const weekTotal = ws => { const w = weekMap[ws]; return w ? w.dev + w.run + w.training : 0; };
 
   // Implied weekly target from deadline
   let impliedHpw = null;
@@ -600,19 +601,21 @@ function weeklyBarsHTML(p) {
   const display = weeks.slice(-20);
   const cols = display.map(w => {
     const wt   = w.getTime();
-    const wk   = weekMap[wt] || { dev: 0, run: 0 };
-    const hrs  = wk.dev + wk.run;
+    const wk   = weekMap[wt] || { dev: 0, run: 0, training: 0 };
+    const hrs  = wk.dev + wk.run + wk.training;
     const barH = hrs > 0 ? Math.max(3, Math.round((hrs / maxHrs) * BAR_MAX)) : 0;
     const devH = hrs > 0 ? Math.round((wk.dev / hrs) * barH) : 0;
-    const runH = barH - devH;
+    const trnH = hrs > 0 ? Math.round((wk.training / hrs) * barH) : 0;
+    const runH = barH - devH - trnH;
     const isCurrent = wt === thisWeekMs;
     const dateStr = w.toLocaleDateString('en-GB', { day:'numeric', month:'short' });
     const [day, mon] = dateStr.split(' ');
-    const tooltip = hrs ? `${dateStr}: ${wk.dev.toFixed(1)}h Dev, ${wk.run.toFixed(1)}h Run` : `${dateStr}: no hours logged`;
+    const tooltip = hrs ? `${dateStr}: ${wk.dev.toFixed(1)}h Dev, ${wk.run.toFixed(1)}h Run, ${wk.training.toFixed(1)}h Training` : `${dateStr}: no hours logged`;
     return `<div class="week-col${isCurrent?' current-week':''}" title="${tooltip}${isCurrent?' (this week)':''}">
       <div class="week-hrs">${hrs > 0 ? hrs.toFixed(1)+'h' : ''}</div>
       <div class="week-bar-track">
         <div class="week-bar" style="height:${barH}px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;">
+          ${trnH > 0 ? `<div style="height:${trnH}px;background:#10b981;"></div>` : ''}
           ${runH > 0 ? `<div style="height:${runH}px;background:#f97316;"></div>` : ''}
           ${devH > 0 ? `<div style="height:${devH}px;background:#2563eb;"></div>` : ''}
         </div>
@@ -625,7 +628,8 @@ function weeklyBarsHTML(p) {
   return `<div class="weekly-section">
     <div class="weekly-title">Hours per week <span style="font-weight:400;color:#9ca3af;">${targetLabel}</span>
       <span style="font-weight:400;margin-left:8px;"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#2563eb;margin-right:3px;"></span>Dev
-      <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#f97316;margin:0 3px 0 8px;"></span>Run</span>
+      <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#f97316;margin:0 3px 0 8px;"></span>Run
+      <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#10b981;margin:0 3px 0 8px;"></span>Training</span>
     </div>
     <div class="weekly-bars" style="position:relative;">
       ${targetLineTop !== null ? `<div class="target-line" style="top:${targetLineTop}px;"></div>` : ''}
@@ -767,8 +771,8 @@ function buildCardElement(p) {
       const cum    = (p.logs||[]).filter(x => x.log_date <= l.log_date).reduce((s,x) => s+(x.hours||0), 0);
       const cumPct = Math.min(cum / p.budget_hrs, 1) * 100;
       const isOvr  = cum > p.budget_hrs;
-      const isRun  = l.type === 'Run';
-      const typeBadge = `<span class="badge ${isRun?'b-run':'b-dev'}">${isRun?'Run':'Dev'}</span>`;
+      const lType  = l.type === 'Run' || l.type === 'Training' ? l.type : 'Dev';
+      const typeBadge = `<span class="badge b-${lType.toLowerCase()}">${lType}</span>`;
       return `<tr class="${isOvr?'over-row':''}">
         <td>${fmtDate(l.log_date)}</td><td>${l.hours}h</td><td>${typeBadge}</td><td>${l.note||'—'}</td>
         <td><span class="cum-bar"><span class="cum-fill" style="width:${cumPct}%;background:${isOvr?'#dc2626':'#22c55e'};"></span></span>
@@ -871,6 +875,7 @@ function buildCardElement(p) {
               <select id="li-type-${p.id}">
                 <option value="Dev">Dev</option>
                 <option value="Run">Run</option>
+                <option value="Training">Training</option>
               </select>
             </label>
             <label>Note (optional)<input type="text" id="li-note-${p.id}" placeholder="What was done this week?"/></label>
