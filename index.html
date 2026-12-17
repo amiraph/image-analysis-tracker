@@ -272,7 +272,7 @@ html[data-mode="AMIR"] [data-mode-only="EILAM"], html[data-mode="EILAM"] [data-m
       <div class="field"><label>Team Member</label><input type="text" id="m-team-member"/></div>
     </div>
     <div class="field"><label id="lbl-team">Student</label><input type="text" id="m-team" placeholder="Student name"/></div>
-    <div class="field" data-mode-only="EILAM"><label for="m-client-type">Client Type</label>
+    <div class="field"><label for="m-client-type">Client Type</label>
       <select id="m-client-type"></select>
       <div class="mode-only-note" id="client-type-note" style="display:none;">Not saved yet: the database has no client_type column.</div>
     </div>
@@ -997,9 +997,9 @@ async function saveModal() {
     payment:     document.getElementById('m-payment').value,
     quote_no:    document.getElementById('m-quote-no').value.trim()
   };
-  // Only send client_type when the column exists and the field is visible;
+  // Only send client_type when the column exists;
   // an unknown column would make Supabase reject the whole save.
-  if (viewMode === 'EILAM' && clientTypeSupported) {
+  if (clientTypeSupported) {
     obj.client_type = document.getElementById('m-client-type').value || null;
   }
 
@@ -1050,7 +1050,7 @@ let viewMode = document.documentElement.dataset.mode || 'AMIR';
 
 // Per-mode field labels. Add keys here and reference them in applyModeText().
 const MODE_TEXT = {
-  AMIR:  { pi: 'Researcher / PI',      team: 'Student', teamPh: 'Student name' },
+  AMIR:  { pi: 'PI / Dept. / Company', team: 'User',    teamPh: 'User name' },
   EILAM: { pi: 'PI / Dept. / Company', team: 'User',    teamPh: 'User name' },
 };
 const CLIENT_TYPES = ['Technion - Internal', 'Academic - External', 'Hospital - Affiliated', 'Hospital - External', 'Industry'];
