@@ -276,6 +276,9 @@ html[data-mode="AMIR"] [data-mode-only="EILAM"], html[data-mode="EILAM"] [data-m
       <select id="m-client-type"></select>
       <div class="mode-only-note" id="client-type-note" style="display:none;">Not saved yet: the database has no client_type column.</div>
     </div>
+    <div class="field"><label for="m-imaging-type">Imaging Type</label>
+      <select id="m-imaging-type"></select>
+    </div>
     <div class="field"><label>Remarks</label><textarea id="m-remarks" rows="2" placeholder="Short note shown on the collapsed card"></textarea></div>
     <div class="two-col">
       <div class="field"><label>Start Date</label><input type="text" id="m-start" placeholder="DD/MM/YYYY" maxlength="10" oninput="autoFmtDate(this)"/></div>
@@ -337,6 +340,8 @@ async function init() {
     await loadData();
     const { error: ctErr } = await db.from('projects').select('client_type').limit(1);
     clientTypeSupported = !ctErr;
+    const { error: itErr } = await db.from('projects').select('imaging_type').limit(1);
+    imagingTypeSupported = !itErr;
     applyModeText();
     document.getElementById('loading-state').style.display = 'none';
     document.getElementById('app').style.display = 'block';
@@ -949,6 +954,7 @@ function openAddModal() {
   document.getElementById('m-status').value  = 'To Do';
   document.getElementById('m-payment').value = 'Quote NA';
   document.getElementById('m-client-type').value = '';
+  document.getElementById('m-imaging-type').value = '';
   document.getElementById('modal-del').style.display = 'none';
   document.getElementById('modal-overlay').classList.add('open');
 }
@@ -970,6 +976,7 @@ function openEditModal(id) {
   document.getElementById('m-payment').value              = p.payment;
   document.getElementById('m-quote-no').value              = p.quote_no || '';
   document.getElementById('m-client-type').value           = p.client_type || '';
+  document.getElementById('m-imaging-type').value          = p.imaging_type || '';
   document.getElementById('waiting-field').style.display  = p.status === 'Waiting' ? 'block' : 'none';
   document.getElementById('modal-del').style.display      = '';
   document.getElementById('modal-overlay').classList.add('open');
@@ -1001,6 +1008,9 @@ async function saveModal() {
   // an unknown column would make Supabase reject the whole save.
   if (clientTypeSupported) {
     obj.client_type = document.getElementById('m-client-type').value || null;
+  }
+  if (imagingTypeSupported) {
+    obj.imaging_type = document.getElementById('m-imaging-type').value || null;
   }
 
   if (editingId) {
@@ -1054,7 +1064,9 @@ const MODE_TEXT = {
   EILAM: { pi: 'PI / LAB / Dept. / Company', member: 'Owner (BCF Team Member)', team: 'Client Name', teamPh: 'Client name' },
 };
 const CLIENT_TYPES = ['Technion - Internal', 'Academic - External', 'Hospital - Affiliated', 'Hospital - External', 'Industry'];
+const IMAGING_TYPES = ['Microscopy', 'EM', 'CT', 'MRI', 'Ultrasound'];
 let clientTypeSupported = false;  // set in init() by probing the projects table
+let imagingTypeSupported = false; // same, for projects.imaging_type
 
 function applyModeText() {
   const tx = MODE_TEXT[viewMode];
@@ -1069,6 +1081,12 @@ function applyModeText() {
       CLIENT_TYPES.map(c => `<option value="${c}">${c}</option>`).join('');
   }
   sel.disabled = !clientTypeSupported;
+  const imSel = document.getElementById('m-imaging-type');
+  if (!imSel.options.length) {
+    imSel.innerHTML = '<option value="">Select imaging type</option>' +
+      IMAGING_TYPES.map(c => `<option value="${c}">${c}</option>`).join('');
+  }
+  imSel.disabled = !imagingTypeSupported;
   document.getElementById('client-type-note').style.display = clientTypeSupported ? 'none' : '';
 }
 function syncModeButtons() {
