@@ -494,8 +494,8 @@ const VIEW_MODES = ['AMIR', 'EILAM'];
 let viewMode = document.documentElement.dataset.mode || 'AMIR';
 // Per-mode field labels (keep in sync with index.html).
 const MODE_TEXT = {
-  AMIR:  { pi: 'PI / LAB / Dept. / Company', team: 'Username' },
-  EILAM: { pi: 'PI / LAB / Dept. / Company', team: 'Username' },
+  AMIR:  { pi: 'PI / LAB / Dept. / Company', team: 'Client Name' },
+  EILAM: { pi: 'PI / LAB / Dept. / Company', team: 'Client Name' },
 };
 function syncModeButtons() {
   document.querySelectorAll('[data-mode-btn]').forEach(b =>

@@ -1050,8 +1050,8 @@ let viewMode = document.documentElement.dataset.mode || 'AMIR';
 
 // Per-mode field labels. Add keys here and reference them in applyModeText().
 const MODE_TEXT = {
-  AMIR:  { pi: 'PI / LAB / Dept. / Company', member: 'BCF Team Member', team: 'Username', teamPh: 'Username' },
-  EILAM: { pi: 'PI / LAB / Dept. / Company', member: 'BCF Team Member', team: 'Username', teamPh: 'Username' },
+  AMIR:  { pi: 'PI / LAB / Dept. / Company', member: 'BCF Team Member', team: 'Client Name', teamPh: 'Client name' },
+  EILAM: { pi: 'PI / LAB / Dept. / Company', member: 'BCF Team Member', team: 'Client Name', teamPh: 'Client name' },
 };
 const CLIENT_TYPES = ['Technion - Internal', 'Academic - External', 'Hospital - Affiliated', 'Hospital - External', 'Industry'];
 let clientTypeSupported = false;  // set in init() by probing the projects table
