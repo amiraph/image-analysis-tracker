@@ -157,11 +157,18 @@ main { padding: 20px 32px; max-width: 1400px; margin: 0 auto; display: flex; fle
   position: sticky; bottom: 0; background: var(--card); }
 .note-add { display: flex; gap: 8px; }
 .note-add input { flex: 1; }
-.note-add button { border: none; border-radius: 8px; padding: 0 16px; font-size: 13px; font-weight: 600; cursor: pointer; background: var(--accent); color: #fff; white-space: nowrap; }
+/* Secondary button: same surface as the inputs, accent only on the border */
+.note-add button { border: 1.5px solid #c7c4f5; border-radius: 8px; padding: 0 16px; font-size: 13px; font-weight: 500; cursor: pointer; background: #fafbfc; color: var(--text); white-space: nowrap; }
+.note-add button:hover { border-color: var(--accent); background: #fff; }
 .note-list { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; }
 .note-item { display: flex; gap: 10px; font-size: 13px; background: #fafbfc; border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; }
 .note-item .nd { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.note-item .nt { white-space: pre-wrap; overflow-wrap: anywhere; }
+.note-item .nt { white-space: pre-wrap; overflow-wrap: anywhere; flex: 1; }
+.note-item input { flex: 1; border: 1.5px solid var(--accent); border-radius: 6px; padding: 4px 8px; font-size: 13px; font-family: inherit; }
+.note-act { display: flex; gap: 2px; margin-left: auto; align-self: flex-start; }
+.note-act button { border: none; background: none; color: var(--muted); font-size: 12px; padding: 2px 6px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
+.note-act button:hover { background: #eef0f6; color: var(--text); }
+.note-act button.del:hover { background: var(--red-light); color: var(--red); }
 .note-empty { font-size: 12px; color: var(--muted); font-style: italic; }
 .modal-btns button { border-radius: 8px; padding: 9px 20px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; }
 .btn-cancel { background: #f1f5f9; color: var(--text); } .btn-cancel:hover { background: #e2e8f0; }
@@ -962,6 +969,7 @@ function openAddModal() {
   document.getElementById('modal-title').textContent = 'Add Project';
   ['m-name','m-team','m-pi','m-team-member','m-deadline','m-quote-no','m-remarks','m-description','m-note-text'].forEach(id => document.getElementById(id).value = '');
   pendingNotes = [];
+  editingNoteId = null;
   renderModalNotes();
   document.getElementById('m-start').value   = todayDDMMYYYY();
   document.getElementById('m-budget').value  = 40;
@@ -986,6 +994,7 @@ function openEditModal(id) {
   document.getElementById('m-description').value          = p.description || '';
   document.getElementById('m-note-text').value            = '';
   pendingNotes = [];
+  editingNoteId = null;
   renderModalNotes();
   document.getElementById('m-start').value                = fromISO(p.start_date);
   document.getElementById('m-deadline').value             = fromISO(p.deadline);
@@ -1105,19 +1114,69 @@ function localISODate() {
 function escHTML(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-function renderModalNotes() {
+let editingNoteId = null;  // note currently being edited inline in the form
+let tmpNoteSeq = 0;        // ids for notes that are not saved yet (Add Project)
+
+function modalNotes() {
   const p = editingId ? projects.find(x => x.id === editingId) : null;
-  const notes = [...(p ? (p.comments || []) : []), ...pendingNotes]
+  return [...(p ? (p.comments || []) : []), ...pendingNotes]
     .sort((a, b) => (b.comment_date || '').localeCompare(a.comment_date || '') || (b.created_at || '').localeCompare(a.created_at || ''));
+}
+function renderModalNotes() {
+  const notes = modalNotes();
   document.getElementById('m-note-list').innerHTML = notes.length
-    ? notes.map(n => `<div class="note-item"><span class="nd">${fmtDate(n.comment_date)}</span><span class="nt">${escHTML(n.text)}</span></div>`).join('')
+    ? notes.map(n => {
+        const id = escHTML(n.id);
+        if (n.id === editingNoteId) {
+          return `<div class="note-item"><span class="nd">${fmtDate(n.comment_date)}</span>
+            <input type="text" id="m-note-edit" value="${escHTML(n.text)}"
+              onkeydown="if(event.key==='Enter'){event.preventDefault();saveNoteEdit('${id}');}else if(event.key==='Escape'){event.preventDefault();event.stopPropagation();cancelNoteEdit();}"/>
+            <span class="note-act"><button type="button" onclick="saveNoteEdit('${id}')">Save</button><button type="button" onclick="cancelNoteEdit()">Cancel</button></span></div>`;
+        }
+        return `<div class="note-item"><span class="nd">${fmtDate(n.comment_date)}</span><span class="nt">${escHTML(n.text)}</span>
+          <span class="note-act"><button type="button" onclick="startNoteEdit('${id}')">Edit</button><button type="button" class="del" onclick="deleteModalNote('${id}')">Delete</button></span></div>`;
+      }).join('')
     : '<div class="note-empty">No notes yet.</div>';
+  const ed = document.getElementById('m-note-edit');
+  if (ed) { ed.focus(); ed.setSelectionRange(ed.value.length, ed.value.length); }
+}
+function startNoteEdit(id) { editingNoteId = id; renderModalNotes(); }
+function cancelNoteEdit() { editingNoteId = null; renderModalNotes(); }
+async function saveNoteEdit(id) {
+  const text = document.getElementById('m-note-edit').value.trim();
+  if (!text) { alert('A note cannot be empty. Use Delete to remove it.'); return; }
+  const pending = pendingNotes.find(n => n.id === id);
+  if (pending) {
+    pending.text = text;
+  } else {
+    const { error } = await db.from('comments').update({ text }).eq('id', id);
+    if (error) { alert('Error saving note: ' + error.message); return; }
+    const n = modalNotes().find(x => x.id === id);
+    if (n) n.text = text;
+    render();
+  }
+  editingNoteId = null;
+  renderModalNotes();
+}
+async function deleteModalNote(id) {
+  if (!confirm('Delete this note?')) return;
+  if (pendingNotes.some(n => n.id === id)) {
+    pendingNotes = pendingNotes.filter(n => n.id !== id);
+  } else {
+    const { error } = await db.from('comments').delete().eq('id', id);
+    if (error) { alert('Error deleting note: ' + error.message); return; }
+    const p = projects.find(x => x.id === editingId);
+    if (p) p.comments = (p.comments || []).filter(c => c.id !== id);
+    render();
+  }
+  if (editingNoteId === id) editingNoteId = null;
+  renderModalNotes();
 }
 async function addModalNote() {
   const input = document.getElementById('m-note-text');
   const text = input.value.trim();
   if (!text) return;
-  const note = { comment_date: localISODate(), text, created_at: new Date().toISOString() };
+  const note = { id: `tmp-${++tmpNoteSeq}`, comment_date: localISODate(), text, created_at: new Date().toISOString() };
   if (editingId) {
     const { data, error } = await db.from('comments').insert({ project_id: editingId, comment_date: note.comment_date, text }).select();
     if (error) { alert('Error saving note: ' + error.message); return; }
