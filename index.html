@@ -304,9 +304,9 @@ html[data-mode="AMIR"] [data-mode-only="EILAM"], html[data-mode="EILAM"] [data-m
     </div>
     <div class="field"><label>Remarks</label><textarea id="m-remarks" rows="2" placeholder="Short note shown on the collapsed card"></textarea></div>
     <div class="field"><label for="m-description">Description</label><textarea id="m-description" rows="3" placeholder="Project description"></textarea></div>
-    <div class="field"><label for="m-note-text">Notes</label>
+    <div class="field"><label for="m-note-text">Comments</label>
       <div class="note-add">
-        <input type="text" id="m-note-text" placeholder="Write a note" onkeydown="if(event.key==='Enter'){event.preventDefault();addModalNote();}"/>
+        <input type="text" id="m-note-text" placeholder="Write a comment" onkeydown="if(event.key==='Enter'){event.preventDefault();addModalNote();}"/>
         <button type="button" onclick="addModalNote()">Add</button>
       </div>
       <div class="note-list" id="m-note-list"></div>
@@ -1140,9 +1140,9 @@ function renderModalNotes() {
             <span class="note-act"><button type="button" onclick="saveNoteEdit('${id}')">Save</button><button type="button" onclick="cancelNoteEdit()">Cancel</button></span></div>`;
         }
         return `<div class="note-item"><span class="nd">${fmtDate(n.comment_date)}</span><span class="nt">${escHTML(n.text)}</span>
-          <span class="note-act"><button type="button" class="ico" title="Edit note" aria-label="Edit note" onclick="startNoteEdit('${id}')">${ICON_PENCIL}</button><button type="button" class="ico del" title="Delete note" aria-label="Delete note" onclick="deleteModalNote('${id}')">${ICON_X}</button></span></div>`;
+          <span class="note-act"><button type="button" class="ico" title="Edit comment" aria-label="Edit comment" onclick="startNoteEdit('${id}')">${ICON_PENCIL}</button><button type="button" class="ico del" title="Delete comment" aria-label="Delete comment" onclick="deleteModalNote('${id}')">${ICON_X}</button></span></div>`;
       }).join('')
-    : '<div class="note-empty">No notes yet.</div>';
+    : '<div class="note-empty">No comments yet.</div>';
   const ed = document.getElementById('m-note-edit');
   if (ed) { ed.focus(); ed.setSelectionRange(ed.value.length, ed.value.length); }
 }
@@ -1150,13 +1150,13 @@ function startNoteEdit(id) { editingNoteId = id; renderModalNotes(); }
 function cancelNoteEdit() { editingNoteId = null; renderModalNotes(); }
 async function saveNoteEdit(id) {
   const text = document.getElementById('m-note-edit').value.trim();
-  if (!text) { alert('A note cannot be empty. Use Delete to remove it.'); return; }
+  if (!text) { alert('A comment cannot be empty. Use Delete to remove it.'); return; }
   const pending = pendingNotes.find(n => n.id === id);
   if (pending) {
     pending.text = text;
   } else {
     const { error } = await db.from('comments').update({ text }).eq('id', id);
-    if (error) { alert('Error saving note: ' + error.message); return; }
+    if (error) { alert('Error saving comment: ' + error.message); return; }
     const n = modalNotes().find(x => x.id === id);
     if (n) n.text = text;
     render();
@@ -1165,12 +1165,12 @@ async function saveNoteEdit(id) {
   renderModalNotes();
 }
 async function deleteModalNote(id) {
-  if (!confirm('Delete this note?')) return;
+  if (!confirm('Delete this comment?')) return;
   if (pendingNotes.some(n => n.id === id)) {
     pendingNotes = pendingNotes.filter(n => n.id !== id);
   } else {
     const { error } = await db.from('comments').delete().eq('id', id);
-    if (error) { alert('Error deleting note: ' + error.message); return; }
+    if (error) { alert('Error deleting comment: ' + error.message); return; }
     const p = projects.find(x => x.id === editingId);
     if (p) p.comments = (p.comments || []).filter(c => c.id !== id);
     render();
@@ -1185,7 +1185,7 @@ async function addModalNote() {
   const note = { id: `tmp-${++tmpNoteSeq}`, comment_date: localISODate(), text, created_at: new Date().toISOString() };
   if (editingId) {
     const { data, error } = await db.from('comments').insert({ project_id: editingId, comment_date: note.comment_date, text }).select();
-    if (error) { alert('Error saving note: ' + error.message); return; }
+    if (error) { alert('Error saving comment: ' + error.message); return; }
     const p = projects.find(x => x.id === editingId);
     if (p) p.comments = [...(p.comments || []), ...(data || [])];
     render();  // refresh the card's comment count behind the dialog
