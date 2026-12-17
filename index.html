@@ -245,7 +245,7 @@ html[data-mode="AMIR"] [data-mode-only="EILAM"], html[data-mode="EILAM"] [data-m
         </select>
       </div>
       <div class="filter-group">
-        <label id="lbl-filter-member">BCF Team Member</label>
+        <label id="lbl-filter-member">Owner (BCF Team Member)</label>
         <select id="filter-team-member" onchange="filterTeamMember=this.value; render();">
           <option value="all">All Team Members</option>
         </select>
@@ -269,7 +269,7 @@ html[data-mode="AMIR"] [data-mode-only="EILAM"], html[data-mode="EILAM"] [data-m
     <div class="field"><label>Project Name</label><input type="text" id="m-name" placeholder="e.g. WGA Analysis Dev"/></div>
     <div class="two-col">
       <div class="field"><label id="lbl-pi">Researcher / PI</label><input type="text" id="m-pi"/></div>
-      <div class="field"><label id="lbl-member">BCF Team Member</label><input type="text" id="m-team-member"/></div>
+      <div class="field"><label id="lbl-member">Owner (BCF Team Member)</label><input type="text" id="m-team-member"/></div>
     </div>
     <div class="field"><label id="lbl-team">Student</label><input type="text" id="m-team" placeholder="Student name"/></div>
     <div class="field"><label for="m-client-type">Client Type</label>
@@ -1050,8 +1050,8 @@ let viewMode = document.documentElement.dataset.mode || 'AMIR';
 
 // Per-mode field labels. Add keys here and reference them in applyModeText().
 const MODE_TEXT = {
-  AMIR:  { pi: 'PI / LAB / Dept. / Company', member: 'BCF Team Member', team: 'Client Name', teamPh: 'Client name' },
-  EILAM: { pi: 'PI / LAB / Dept. / Company', member: 'BCF Team Member', team: 'Client Name', teamPh: 'Client name' },
+  AMIR:  { pi: 'PI / LAB / Dept. / Company', member: 'Owner (BCF Team Member)', team: 'Client Name', teamPh: 'Client name' },
+  EILAM: { pi: 'PI / LAB / Dept. / Company', member: 'Owner (BCF Team Member)', team: 'Client Name', teamPh: 'Client name' },
 };
 const CLIENT_TYPES = ['Technion - Internal', 'Academic - External', 'Hospital - Affiliated', 'Hospital - External', 'Industry'];
 let clientTypeSupported = false;  // set in init() by probing the projects table
