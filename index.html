@@ -284,6 +284,12 @@ html[data-mode="EILAM"] .owner-band.no-owner { background: transparent; border-r
 .e-table .n { overflow-wrap: anywhere; }
 .e-table .x { width: 1%; white-space: nowrap; text-align: right; }
 .e-empty { font-size: 12px; color: var(--muted); font-style: italic; padding: 6px 0; }
+/* Comments panel (EILAM): Remarks section above Comments */
+.e-sec-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 4px; }
+.e-rem, .e-rem-edit { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.e-rem-text { flex: 1; font-size: 12.5px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.e-rem .e-empty { flex: 1; }
+.e-rem-edit input { flex: 1; min-width: 0; height: 30px; box-sizing: border-box; border: 1.5px solid var(--accent); border-radius: 7px; padding: 0 8px; font-size: 12.5px; font-family: inherit; }
 .e-unpaid { color: #b45309; font-weight: 600; margin-left: 6px; }
 /* ── Budget (hour bank) panel ── */
 .b-sum { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 10px; }
@@ -445,9 +451,9 @@ html[data-mode="EILAM"] .cs-mini-bar-fill.over-fill { background: #f4a5a5; }
     <div class="field"><label for="m-imaging-type">Imaging Type</label>
       <select id="m-imaging-type"></select>
     </div>
-    <div class="field"><label>Remarks</label><textarea id="m-remarks" rows="2" placeholder="Short note shown on the collapsed card"></textarea></div>
+    <div class="field" data-mode-only="AMIR"><label>Remarks</label><textarea id="m-remarks" rows="2" placeholder="Short note shown on the collapsed card"></textarea></div>
     <div class="field"><label for="m-description">Description</label><textarea id="m-description" rows="3" placeholder="Project description"></textarea></div>
-    <div class="field"><label for="m-note-text">Comments</label>
+    <div class="field" data-mode-only="AMIR"><label for="m-note-text">Comments</label>
       <div class="note-add">
         <input type="text" id="m-note-text" placeholder="Write a comment" onkeydown="if(event.key==='Enter'){event.preventDefault();addModalNote();}"/>
         <button type="button" onclick="addModalNote()">Add</button>
@@ -1105,6 +1111,7 @@ function ownerBandHTML(p) {
 // Collapsed-only card; Log Hours / Comments open as panels below it (one at a time).
 const eilamPanel = {};             // project id → 'log' | 'comments'
 const eilamLogListOpen = new Set(); // projects whose logged-hours list is expanded
+let cardEditRemarks = null;         // project id whose remarks are being edited in the Comments panel
 let cardEditComment = null;         // { pid, cid } of the comment being edited inline
 
 function fmtHrs(h) { return String(+Number(h || 0).toFixed(1)); }
@@ -1196,9 +1203,22 @@ function eilamCommentsPanelHTML(p) {
     return `<tr><td class="d">${fmtDate(c.comment_date)}</td><td class="n">${escHTML(c.text)}</td>
       <td class="x"><span class="note-act"><button type="button" class="ico" title="Edit comment" aria-label="Edit comment" onclick="cardEditCommentStart('${p.id}','${c.id}')">${ICON_PENCIL}</button><button type="button" class="ico del" title="Delete comment" aria-label="Delete comment" onclick="cardDeleteComment('${p.id}','${c.id}')">${ICON_X}</button></span></td></tr>`;
   }).join('');
+  const remarksBody = cardEditRemarks === p.id
+    ? `<div class="e-rem-edit">
+        <input type="text" id="re-text-${p.id}" value="${escHTML(p.remarks || '')}" placeholder="Short note shown on the card"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();cardSaveRemarks('${p.id}');}else if(event.key==='Escape'){event.preventDefault();cardCancelRemarks();}"/>
+        <span class="note-act"><button type="button" onclick="cardSaveRemarks('${p.id}')">Save</button><button type="button" onclick="cardCancelRemarks()">Cancel</button></span>
+      </div>`
+    : `<div class="e-rem">
+        ${p.remarks ? `<span class="e-rem-text">${escHTML(p.remarks)}</span>` : '<span class="e-empty">No remarks.</span>'}
+        <span class="note-act"><button type="button" class="ico" title="${p.remarks ? 'Edit remarks' : 'Add remarks'}" aria-label="${p.remarks ? 'Edit remarks' : 'Add remarks'}" onclick="cardEditRemarksStart('${p.id}')">${ICON_PENCIL}</button></span>
+      </div>`;
   return `<div class="e-panel">
+    <div class="e-sec-title">Remarks</div>
+    ${remarksBody}
+    <div class="e-sec-title" style="margin-top:12px;">Comments</div>
     <div class="e-row">
-      <label class="grow">Comment<input type="text" id="ci-text-${p.id}" placeholder="Write a comment" onkeydown="if(event.key==='Enter'){event.preventDefault();cardAddComment('${p.id}');}"/></label>
+      <label class="grow"><input type="text" id="ci-text-${p.id}" aria-label="Comment" placeholder="Write a comment" onkeydown="if(event.key==='Enter'){event.preventDefault();cardAddComment('${p.id}');}"/></label>
       <button type="button" class="e-btn" onclick="cardAddComment('${p.id}')">Add</button>
     </div>
     ${list.length ? `<table class="e-table"><tbody>${rows}</tbody></table>` : '<div class="e-empty">No comments yet.</div>'}
@@ -1634,6 +1654,7 @@ function refreshCard(id, focusId) {
 function toggleEilamPanel(id, which) {
   eilamPanel[id] = eilamPanel[id] === which ? null : which;
   cardEditComment = null;
+  cardEditRemarks = null;
   bankUI = { menu: null, action: null, edit: null };
   refreshCard(id, eilamPanel[id] === 'log' ? `li-hrs-${id}` : eilamPanel[id] === 'comments' ? `ci-text-${id}` : eilamPanel[id] === 'budget' ? `bk-hrs-${id}` : null);
 }
@@ -1649,6 +1670,16 @@ async function cardAddComment(id) {
   if (error) { alert('Error saving comment: ' + error.message); return; }
   await loadData(); render();
   document.getElementById(`ci-text-${id}`)?.focus();
+}
+function cardEditRemarksStart(pid) { cardEditRemarks = pid; cardEditComment = null; refreshCard(pid, `re-text-${pid}`); }
+function cardCancelRemarks() { const pid = cardEditRemarks; cardEditRemarks = null; if (pid) refreshCard(pid); }
+async function cardSaveRemarks(pid) {
+  const remarks = document.getElementById(`re-text-${pid}`).value.trim();
+  const { error } = await db.from('projects').update({ remarks }).eq('id', pid);
+  if (error) { alert('Error saving remarks: ' + error.message); return; }
+  const p = projects.find(x => x.id === pid); if (p) p.remarks = remarks;
+  cardEditRemarks = null;
+  refreshCard(pid);
 }
 function cardEditCommentStart(pid, cid) { cardEditComment = { pid, cid }; refreshCard(pid, `ce-text-${pid}`); }
 function cardCancelComment() { const pid = cardEditComment?.pid; cardEditComment = null; if (pid) refreshCard(pid); }
