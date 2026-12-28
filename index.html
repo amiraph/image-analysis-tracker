@@ -224,6 +224,36 @@ main { padding: 20px 32px; max-width: 1400px; margin: 0 auto; display: flex; fle
 
 /* ── Remarks (visible when collapsed) ── */
 .cs-remarks { font-size: 11px; color: var(--text); margin-top: 2px; }
+/* ── EILAM card: collapsed-only card with panels that open below it ── */
+html[data-mode="EILAM"] .cards-grid { align-items: start; }  /* an open panel must not stretch its row neighbours */
+.e-card .card-summary { cursor: default; }
+.e-card .card-summary:hover { background: none; }
+.e-who { font-size: 13px; font-weight: 600; color: var(--text); }
+.e-who .sep { color: var(--muted); font-weight: 400; }
+.e-owner { font-size: 11.5px; color: var(--muted); }
+.e-hours { font-size: 11px; color: var(--muted); margin-top: 3px; white-space: nowrap; }
+.e-hours .over { color: var(--red); font-weight: 700; margin-left: 6px; }
+.e-actions { display: flex; flex-wrap: wrap; gap: 5px; padding: 8px 14px 9px; border-top: 1px solid var(--border); background: #fafbff; }
+.e-actions .log-toggle-btn, .e-actions .edit-btn { padding: 4px 8px; font-size: 11.5px; white-space: nowrap; }
+.e-panel { border-top: 1px solid var(--border); padding: 12px 16px; background: #fff; }
+.e-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-end; }
+.e-row label { display: flex; flex-direction: column; gap: 3px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.e-row input, .e-row select { border: 1.5px solid var(--border); border-radius: 7px; padding: 6px 8px; font-size: 12.5px; font-family: inherit; background: #fafbfc; color: var(--text); }
+.e-row input:focus, .e-row select:focus { outline: none; border-color: var(--accent); background: #fff; }
+.e-row .grow { flex: 1 1 140px; } .e-row .grow input { width: 100%; }
+.e-btn { border: 1.5px solid var(--border); border-radius: 7px; padding: 6px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer; background: #fafbfc; color: var(--text); white-space: nowrap; }
+.e-btn:hover { background: #fff; border-color: var(--accent); }
+.e-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.e-link { margin-top: 8px; border: none; background: none; padding: 2px 0; font-size: 12px; color: var(--accent); cursor: pointer; }
+.e-table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12px; }
+.e-table td { padding: 5px 6px; border-bottom: 1px solid #f3f4f6; vertical-align: top; }
+.e-table tr:last-child td { border-bottom: none; }
+.e-table .d { width: 1%; white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; padding-right: 10px; }
+.e-table .h { width: 1%; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.e-table .t { width: 1%; white-space: nowrap; }
+.e-table .n { overflow-wrap: anywhere; }
+.e-table .x { width: 1%; white-space: nowrap; text-align: right; }
+.e-empty { font-size: 12px; color: var(--muted); font-style: italic; padding: 6px 0; }
 /* ── View mode toggle (AMIR / EILAM) ── */
 .mode-toggle { display: inline-flex; background: rgba(255,255,255,.15); border: 1.5px solid rgba(255,255,255,.35); border-radius: 99px; padding: 2px; }
 .mode-toggle button { background: transparent; border: 0; color: rgba(255,255,255,.8); font: 700 11px/1 'Segoe UI', system-ui, sans-serif; letter-spacing: .06em; padding: 6px 12px; border-radius: 99px; cursor: pointer; }
@@ -317,18 +347,12 @@ html[data-mode="AMIR"] [data-mode-only="EILAM"], html[data-mode="EILAM"] [data-m
       <div class="field"><label>Deadline</label><input type="text" id="m-deadline" placeholder="DD/MM/YYYY" maxlength="10" oninput="autoFmtDate(this)"/></div>
     </div>
     <div class="two-col">
-      <div class="field"><label>Budget (hours total)</label><input type="number" id="m-budget" min="1" placeholder="40"/></div>
+      <div class="field"><label for="m-budget">Initial Estimate (hrs)</label><input type="number" id="m-budget" min="1" placeholder="40"/></div>
       <div class="field"><label>Status</label>
         <select id="m-status">
           <option>To Do</option><option>In Development</option><option>Running</option><option>Waiting</option><option>Done</option>
         </select>
       </div>
-    </div>
-    <div class="two-col">
-      <div class="field"><label>Payment State</label>
-        <select id="m-payment"><option>Quote NA</option><option>Purchase Order Received</option><option>Invoiced</option><option>Paid</option></select>
-      </div>
-      <div class="field"><label>Quote No.</label><input type="text" id="m-quote-no" placeholder="e.g. Q-2026-014"/></div>
     </div>
     <div class="modal-btns">
       <button class="btn-delete" id="modal-del" style="display:none;margin-right:auto;" onclick="deleteProject()">Delete Project</button>
@@ -383,11 +407,12 @@ async function init() {
 }
 
 async function loadData() {
-  const [{ data: projs, error: pe }, { data: logs, error: le }, { data: waits, error: we }, { data: comments, error: ce }] = await Promise.all([
+  const [{ data: projs, error: pe }, { data: logs, error: le }, { data: waits, error: we }, { data: comments, error: ce }, { data: pkgs }] = await Promise.all([
     db.from('projects').select('*').order('created_at'),
     db.from('hour_logs').select('*').order('log_date'),
     db.from('waiting_periods').select('*').order('start_date'),
-    db.from('comments').select('*').order('comment_date')
+    db.from('comments').select('*').order('comment_date'),
+    db.from('hour_packages').select('*').order('created_at')
   ]);
   if (pe) throw pe;
   if (le) throw le;
@@ -397,7 +422,8 @@ async function loadData() {
     ...p,
     logs: logs.filter(l => l.project_id === p.id),
     waiting_periods: (waits || []).filter(w => w.project_id === p.id),
-    comments: (comments || []).filter(c => c.project_id === p.id)
+    comments: (comments || []).filter(c => c.project_id === p.id),
+    packages: (pkgs || []).filter(k => k.project_id === p.id)
   }));
 }
 
@@ -434,7 +460,16 @@ function todayDDMMYYYY() {
 
 // ── Computed helpers ──
 function loggedHrs(p) { return (p.logs||[]).reduce((s,l) => s + (l.hours||0), 0); }
-function isOver(p)    { return loggedHrs(p) > p.budget_hrs; }
+// Approved hour budget from the hour bank: Internal/Legacy blocks always count,
+// Quote blocks count once approved; cancelled blocks never count.
+function approvedBudget(p) {
+  return (p.packages || [])
+    .filter(k => !k.cancelled_at && (k.kind !== 'Quote' || k.approved_at))
+    .reduce((s, k) => s + Number(k.hours || 0), 0);
+}
+// EILAM works against the approved hour bank; AMIR against the initial estimate (budget_hrs).
+function budgetFor(p) { return viewMode === 'EILAM' ? approvedBudget(p) : Number(p.budget_hrs || 0); }
+function isOver(p)    { return loggedHrs(p) > budgetFor(p); }
 
 function totalWaitingDays(p) {
   const today = new Date(); today.setHours(0,0,0,0);
@@ -457,7 +492,7 @@ function paceStatus(p) {
   const waitDays         = totalWaitingDays(p);
   const effectiveElapsed = Math.max(0, calendarElapsed - waitDays);
   const totalDays        = Math.max(1, (deadline - start) / (1000*3600*24));
-  const expectedHrs      = (effectiveElapsed / totalDays) * p.budget_hrs;
+  const expectedHrs      = (effectiveElapsed / totalDays) * budgetFor(p);
   return loggedHrs(p) >= expectedHrs * 0.9 ? 'on-track' : 'behind';
 }
 
@@ -687,7 +722,7 @@ function renderSummary(list) {
   const done     = list.filter(p => p.status === 'Done').length;
   const waiting  = list.filter(p => p.status === 'Waiting').length;
   const over     = list.filter(p => isOver(p)).length;
-  const totBudget = list.reduce((s,p) => s + p.budget_hrs, 0);
+  const totBudget = list.reduce((s,p) => s + budgetFor(p), 0);
   const totLogged = list.reduce((s,p) => s + loggedHrs(p), 0);
   const behind   = list.filter(p => paceStatus(p) === 'behind').length;
 
@@ -717,6 +752,7 @@ function toggleExpand(id) {
 }
 
 function buildCardElement(p) {
+    if (viewMode === 'EILAM') return buildEilamCard(p);
     const lg   = loggedHrs(p);
     const over = isOver(p);
     const pct  = Math.min(lg / p.budget_hrs, 1) * 100;
@@ -760,10 +796,6 @@ function buildCardElement(p) {
     // Over-budget is a separate flag from status, shown as its own row
     // rather than replacing the status badge.
     const overBudgetRow = over ? `<span class="badge b-over">⚠ Over Budget</span>` : '';
-
-    let payBadge = p.payment==='Purchase Order Received'
-      ? `<span class="badge b-po">PO Received</span>`
-      : `<span class="badge b-na">${p.payment}</span>`;
 
     const archivedBadge = p.archived ? `<span class="badge b-archived">🗄 Archived</span>` : '';
 
@@ -823,8 +855,7 @@ function buildCardElement(p) {
             ${p.team_member ? `<div class="ppi">${p.team_member}</div>` : ''}
             <div class="meta-row" style="margin-top:8px;">${statusBadge}${paceBadge}</div>
             ${overBudgetRow ? `<div class="meta-row">${overBudgetRow}</div>` : ''}
-            <div class="meta-row">${payBadge}${archivedBadge}</div>
-            ${p.quote_no ? `<div class="ppi">📄 Quote ${p.quote_no}</div>` : ''}
+            ${archivedBadge ? `<div class="meta-row">${archivedBadge}</div>` : ''}
           </div>
           <div class="card-visual">
             <div>
@@ -896,6 +927,163 @@ function buildCardElement(p) {
       </div>
     `;
     return card;
+}
+
+// ── EILAM card ──
+// Collapsed-only card; Log Hours / Comments open as panels below it (one at a time).
+const eilamPanel = {};             // project id → 'log' | 'comments'
+const eilamLogListOpen = new Set(); // projects whose logged-hours list is expanded
+let cardEditComment = null;         // { pid, cid } of the comment being edited inline
+
+function fmtHrs(h) { return String(+Number(h || 0).toFixed(1)); }
+
+function buildEilamCard(p) {
+  const lg   = loggedHrs(p);
+  const bud  = approvedBudget(p);
+  const over = lg > bud;
+  const pct  = bud > 0 ? Math.min(lg / bud, 1) * 100 : (lg > 0 ? 100 : 0);
+  const pace = paceStatus(p);
+  const today = new Date(); today.setHours(0,0,0,0);
+
+  let daysLeftStr = '—', daysLeftClass = '';
+  if (p.deadline) {
+    const daysLeft = Math.ceil((new Date(p.deadline) - today) / (1000*3600*24));
+    daysLeftStr   = daysLeft < 0 ? `${Math.abs(daysLeft)}d overdue` : `${daysLeft}d left`;
+    daysLeftClass = daysLeft < 0 ? 'red' : daysLeft < 14 ? 'amber' : '';
+  }
+  const statusBadge = p.status==='Done' ? `<span class="badge b-done">Done</span>`
+    : p.status==='In Development' ? `<span class="badge b-inprog">In Development</span>`
+    : p.status==='Running' ? `<span class="badge b-running">Running</span>`
+    : p.status==='Waiting' ? `<span class="badge b-waiting">Waiting</span>`
+    : `<span class="badge b-todo">To Do</span>`;
+  const paceBadge = pace==='on-track' ? `<span class="badge b-track">On Track</span>`
+    : pace==='behind' ? `<span class="badge b-behind">Behind</span>` : '';
+  const archivedBadge = p.archived ? `<span class="badge b-archived">🗄 Archived</span>` : '';
+
+  const who = [p.team, p.pi].filter(Boolean).map(escHTML).join('<span class="sep"> · </span>');
+  const panel = eilamPanel[p.id] || null;
+  const nLogs = (p.logs || []).length, nComments = (p.comments || []).length;
+
+  const card = document.createElement('div');
+  card.className = `project-card e-card${over?' over-budget':''}${p.archived?' is-archived':''}`;
+  card.id = `card-${p.id}`;
+  card.innerHTML = `
+    <div class="card-summary">
+      <div class="cs-header">
+        <span class="cs-name">${escHTML(p.name)}</span>
+        ${statusBadge}${paceBadge}${archivedBadge}
+      </div>
+      ${who ? `<div class="e-who">${who}</div>` : ''}
+      ${p.team_member ? `<div class="e-owner">${escHTML(p.team_member)}</div>` : ''}
+      ${p.remarks ? `<div class="cs-remarks">${escHTML(p.remarks)}</div>` : ''}
+      <div class="cs-progress">
+        <div class="cs-bar-wrap">
+          <div class="cs-mini-bar-track${over?' over':''}">
+            <div class="cs-mini-bar-fill${over?' over-fill':''}" style="width:${pct}%;"></div>
+          </div>
+          <div class="e-hours">${fmtHrs(lg)} / ${fmtHrs(bud)}h${over ? '<span class="over">Over Budget</span>' : ''}</div>
+        </div>
+        <div class="cs-deadline ${daysLeftClass}">${daysLeftStr}</div>
+      </div>
+    </div>
+    <div class="e-actions">
+      <button class="log-toggle-btn${panel==='log'?' active':''}" onclick="toggleEilamPanel('${p.id}','log')">＋ Log Hours <span style="font-weight:400;">(${nLogs})</span></button>
+      <button class="log-toggle-btn${panel==='comments'?' active':''}" onclick="toggleEilamPanel('${p.id}','comments')">💬 Comments <span style="font-weight:400;">(${nComments})</span></button>
+      <button class="edit-btn" onclick="openEditModal('${p.id}')">✎ Edit</button>
+      <button class="edit-btn" onclick="setArchived('${p.id}', ${p.archived ? 'false' : 'true'})">${p.archived ? '↩ Unarchive' : '🗄 Archive'}</button>
+    </div>
+    ${panel === 'log' ? eilamLogPanelHTML(p) : ''}
+    ${panel === 'comments' ? eilamCommentsPanelHTML(p) : ''}
+  `;
+  return card;
+}
+
+function eilamLogPanelHTML(p) {
+  const listOpen = eilamLogListOpen.has(p.id);
+  const logs = [...(p.logs || [])].sort((a, b) => b.log_date.localeCompare(a.log_date) || (b.created_at || '').localeCompare(a.created_at || ''));
+  const rows = logs.map(l => {
+    const lType = l.type === 'Run' || l.type === 'Training' ? l.type : 'Dev';
+    return `<tr><td class="d">${fmtDate(l.log_date)}</td><td class="h">${fmtHrs(l.hours)}h</td>
+      <td class="t"><span class="badge b-${lType.toLowerCase()}">${lType}</span></td><td class="n">${escHTML(l.note || '')}</td>
+      <td class="x"><span class="note-act"><button type="button" class="ico del" title="Delete entry" aria-label="Delete entry" onclick="deleteLog('${p.id}','${l.id}')">${ICON_X}</button></span></td></tr>`;
+  }).join('');
+  const enter = `onkeydown="if(event.key==='Enter'){event.preventDefault();addLog('${p.id}');}"`;
+  return `<div class="e-panel">
+    <div class="e-row">
+      <label>Date<input type="text" id="li-date-${p.id}" value="${todayDDMMYYYY()}" placeholder="DD/MM/YYYY" maxlength="10" oninput="autoFmtDate(this)" style="width:100px;"/></label>
+      <label>Hours<input type="number" id="li-hrs-${p.id}" min="0.5" step="0.5" placeholder="4" style="width:66px;" ${enter}/></label>
+      <label>Type<select id="li-type-${p.id}"><option value="Dev">Dev</option><option value="Run">Run</option><option value="Training">Training</option></select></label>
+      <label class="grow">Note<input type="text" id="li-note-${p.id}" placeholder="What was done?" ${enter}/></label>
+      <button type="button" class="e-btn" onclick="addLog('${p.id}')">Log</button>
+    </div>
+    ${logs.length ? `<button type="button" class="e-link" onclick="toggleEilamLogList('${p.id}')">${listOpen ? 'Hide entries ▴' : `Show entries (${logs.length}) ▾`}</button>` : '<div class="e-empty">No hours logged yet.</div>'}
+    ${listOpen && logs.length ? `<table class="e-table"><tbody>${rows}</tbody></table>` : ''}
+  </div>`;
+}
+
+function eilamCommentsPanelHTML(p) {
+  const list = [...(p.comments || [])].sort((a, b) => (b.comment_date || '').localeCompare(a.comment_date || '') || (b.created_at || '').localeCompare(a.created_at || ''));
+  const rows = list.map(c => {
+    const editing = cardEditComment && cardEditComment.pid === p.id && cardEditComment.cid === c.id;
+    if (editing) {
+      return `<tr><td class="d">${fmtDate(c.comment_date)}</td>
+        <td class="n"><input type="text" id="ce-text-${p.id}" value="${escHTML(c.text)}" style="width:100%;border:1.5px solid var(--accent);border-radius:6px;padding:4px 8px;font-size:12.5px;font-family:inherit;"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();cardSaveComment('${p.id}','${c.id}');}else if(event.key==='Escape'){event.preventDefault();cardCancelComment();}"/></td>
+        <td class="x"><span class="note-act"><button type="button" onclick="cardSaveComment('${p.id}','${c.id}')">Save</button><button type="button" onclick="cardCancelComment()">Cancel</button></span></td></tr>`;
+    }
+    return `<tr><td class="d">${fmtDate(c.comment_date)}</td><td class="n">${escHTML(c.text)}</td>
+      <td class="x"><span class="note-act"><button type="button" class="ico" title="Edit comment" aria-label="Edit comment" onclick="cardEditCommentStart('${p.id}','${c.id}')">${ICON_PENCIL}</button><button type="button" class="ico del" title="Delete comment" aria-label="Delete comment" onclick="cardDeleteComment('${p.id}','${c.id}')">${ICON_X}</button></span></td></tr>`;
+  }).join('');
+  return `<div class="e-panel">
+    <div class="e-row">
+      <label class="grow">Comment<input type="text" id="ci-text-${p.id}" placeholder="Write a comment" onkeydown="if(event.key==='Enter'){event.preventDefault();cardAddComment('${p.id}');}"/></label>
+      <button type="button" class="e-btn" onclick="cardAddComment('${p.id}')">Add</button>
+    </div>
+    ${list.length ? `<table class="e-table"><tbody>${rows}</tbody></table>` : '<div class="e-empty">No comments yet.</div>'}
+  </div>`;
+}
+
+// Rebuild one card in place (keeps scroll position and the rest of the grid untouched)
+function refreshCard(id, focusId) {
+  const p = projects.find(x => x.id === id);
+  const el = document.getElementById(`card-${id}`);
+  if (p && el) el.replaceWith(buildCardElement(p));
+  if (focusId) { const f = document.getElementById(focusId); if (f) { f.focus(); if (f.setSelectionRange && f.type === 'text') f.setSelectionRange(f.value.length, f.value.length); } }
+}
+function toggleEilamPanel(id, which) {
+  eilamPanel[id] = eilamPanel[id] === which ? null : which;
+  cardEditComment = null;
+  refreshCard(id, eilamPanel[id] === 'log' ? `li-hrs-${id}` : eilamPanel[id] === 'comments' ? `ci-text-${id}` : null);
+}
+function toggleEilamLogList(id) {
+  if (eilamLogListOpen.has(id)) eilamLogListOpen.delete(id); else eilamLogListOpen.add(id);
+  refreshCard(id);
+}
+async function cardAddComment(id) {
+  const input = document.getElementById(`ci-text-${id}`);
+  const text = input.value.trim();
+  if (!text) return;
+  const { error } = await db.from('comments').insert({ project_id: id, comment_date: localISODate(), text });
+  if (error) { alert('Error saving comment: ' + error.message); return; }
+  await loadData(); render();
+  document.getElementById(`ci-text-${id}`)?.focus();
+}
+function cardEditCommentStart(pid, cid) { cardEditComment = { pid, cid }; refreshCard(pid, `ce-text-${pid}`); }
+function cardCancelComment() { const pid = cardEditComment?.pid; cardEditComment = null; if (pid) refreshCard(pid); }
+async function cardSaveComment(pid, cid) {
+  const text = document.getElementById(`ce-text-${pid}`).value.trim();
+  if (!text) { alert('A comment cannot be empty. Use Delete to remove it.'); return; }
+  const { error } = await db.from('comments').update({ text }).eq('id', cid);
+  if (error) { alert('Error saving comment: ' + error.message); return; }
+  cardEditComment = null;
+  await loadData(); render();
+}
+async function cardDeleteComment(pid, cid) {
+  if (!confirm('Delete this comment?')) return;
+  const { error } = await db.from('comments').delete().eq('id', cid);
+  if (error) { alert('Error deleting comment: ' + error.message); return; }
+  if (cardEditComment?.cid === cid) cardEditComment = null;
+  await loadData(); render();
 }
 
 // ── UI helpers ──
@@ -976,14 +1164,13 @@ async function setArchived(id, val) {
 function openAddModal() {
   editingId = null;
   document.getElementById('modal-title').textContent = 'Add Project';
-  ['m-name','m-team','m-pi','m-team-member','m-deadline','m-quote-no','m-remarks','m-description','m-note-text'].forEach(id => document.getElementById(id).value = '');
+  ['m-name','m-team','m-pi','m-team-member','m-deadline','m-remarks','m-description','m-note-text'].forEach(id => document.getElementById(id).value = '');
   pendingNotes = [];
   editingNoteId = null;
   renderModalNotes();
   document.getElementById('m-start').value   = todayDDMMYYYY();
   document.getElementById('m-budget').value  = 40;
   document.getElementById('m-status').value  = 'To Do';
-  document.getElementById('m-payment').value = 'Quote NA';
   document.getElementById('m-client-type').value = '';
   document.getElementById('m-imaging-type').value = '';
   document.getElementById('modal-del').style.display = 'none';
@@ -1009,8 +1196,6 @@ function openEditModal(id) {
   document.getElementById('m-deadline').value             = fromISO(p.deadline);
   document.getElementById('m-budget').value               = p.budget_hrs;
   document.getElementById('m-status').value               = p.status;
-  document.getElementById('m-payment').value              = p.payment;
-  document.getElementById('m-quote-no').value              = p.quote_no || '';
   document.getElementById('m-client-type').value           = p.client_type || '';
   document.getElementById('m-imaging-type').value          = p.imaging_type || '';
   document.getElementById('modal-del').style.display      = '';
@@ -1035,10 +1220,11 @@ async function saveModal() {
     start_date:  toISO(document.getElementById('m-start').value),
     deadline:    toISO(document.getElementById('m-deadline').value),
     budget_hrs:  parseFloat(document.getElementById('m-budget').value) || 40,
-    status:      newStatus,
-    payment:     document.getElementById('m-payment').value,
-    quote_no:    document.getElementById('m-quote-no').value.trim()
+    status:      newStatus
   };
+  // The initial estimate is mirrored to its own column (budget_hrs stays for AMIR's existing views).
+  obj.initial_estimate_hrs = obj.budget_hrs;
+  // Payment State / Quote No. are replaced by the hour bank and are no longer sent (old values stay in the DB).
   // Only send client_type when the column exists;
   // an unknown column would make Supabase reject the whole save.
   if (clientTypeSupported) {
