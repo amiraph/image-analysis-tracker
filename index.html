@@ -1229,9 +1229,15 @@ function eilamCommentsPanelHTML(p) {
           onkeydown="if(event.key==='Enter'){event.preventDefault();cardSaveRemarks('${p.id}');}else if(event.key==='Escape'){event.preventDefault();cardCancelRemarks();}"/>
         <span class="note-act"><button type="button" onclick="cardSaveRemarks('${p.id}')">Save</button><button type="button" onclick="cardCancelRemarks()">Cancel</button></span>
       </div>`
-    : `<div class="e-rem">
-        ${p.remarks ? `<span class="e-rem-text">${escHTML(p.remarks)}</span>` : '<span class="e-empty">No remarks.</span>'}
-        <span class="note-act"><button type="button" class="ico" title="${p.remarks ? 'Edit remarks' : 'Add remarks'}" aria-label="${p.remarks ? 'Edit remarks' : 'Add remarks'}" onclick="cardEditRemarksStart('${p.id}')">${ICON_PENCIL}</button></span>
+    : p.remarks
+    ? `<div class="e-rem">
+        <span class="e-rem-text">${escHTML(p.remarks)}</span>
+        <span class="note-act"><button type="button" class="ico" title="Edit remarks" aria-label="Edit remarks" onclick="cardEditRemarksStart('${p.id}')">${ICON_PENCIL}</button><button type="button" class="ico del" title="Delete remarks" aria-label="Delete remarks" onclick="cardDeleteRemarks('${p.id}')">${ICON_X}</button></span>
+      </div>`
+    // Empty: same add row as Comments
+    : `<div class="e-row">
+        <label class="grow"><input type="text" id="re-text-${p.id}" aria-label="Remarks" placeholder="Write remarks" onkeydown="if(event.key==='Enter'){event.preventDefault();cardSaveRemarks('${p.id}');}"/></label>
+        <button type="button" class="e-btn" onclick="cardSaveRemarks('${p.id}')">Add</button>
       </div>`;
   return `<div class="e-panel">
     <div class="e-sec-title">Remarks</div>
@@ -1705,10 +1711,19 @@ async function cardSaveLog(pid, lid) {
   cardEditLog = null;
   await loadData(); render();
 }
+async function cardDeleteRemarks(pid) {
+  if (!confirm('Delete the remarks of this project?')) return;
+  const { error } = await db.from('projects').update({ remarks: '' }).eq('id', pid);
+  if (error) { alert('Error deleting remarks: ' + error.message); return; }
+  const p = projects.find(x => x.id === pid); if (p) p.remarks = '';
+  cardEditRemarks = null;
+  refreshCard(pid);
+}
 function cardEditRemarksStart(pid) { cardEditRemarks = pid; cardEditComment = null; refreshCard(pid, `re-text-${pid}`); }
 function cardCancelRemarks() { const pid = cardEditRemarks; cardEditRemarks = null; if (pid) refreshCard(pid); }
 async function cardSaveRemarks(pid) {
   const remarks = document.getElementById(`re-text-${pid}`).value.trim();
+  if (!remarks && cardEditRemarks !== pid) return;  // Add with an empty box does nothing
   const { error } = await db.from('projects').update({ remarks }).eq('id', pid);
   if (error) { alert('Error saving remarks: ' + error.message); return; }
   const p = projects.find(x => x.id === pid); if (p) p.remarks = remarks;
