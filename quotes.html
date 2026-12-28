@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Image Analysis — Quotes</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="dialogs.js?v=1"></script>
 <script>
 // View mode is applied before first paint so mode-scoped CSS never flashes.
 (function(){var m='AMIR';try{m=localStorage.getItem('ia-view-mode')||m;}catch(e){}if(m!=='AMIR'&&m!=='EILAM')m='AMIR';document.documentElement.dataset.mode=m;})();
@@ -423,13 +424,13 @@ function openUI(what, id, step) {
 function closeUI() { ui = { menu: null, action: null }; render(); }
 async function write(promise) {
   const { error } = await promise;
-  if (error) { alert('Error saving: ' + error.message); return; }
+  if (error) { uiAlert('Error saving: ' + error.message); return; }
   ui = { menu: null, action: null };
   await loadData(); render();
 }
 async function confirmStep(id) {
   const d = toISO(document.getElementById('s-date').value.trim());
-  if (!d) { alert('Enter a date as DD/MM/YYYY.'); return; }
+  if (!d) { uiAlert('Enter a date as DD/MM/YYYY.'); return; }
   const k = packages.find(x => x.id === id), step = ui.action?.step;
   const upd = step === 'approve' ? { approved_at: d }
     : step === 'pay' ? { paid_at: d, paid_channel: document.getElementById('s-ch').value, ...(k && !k.approved_at ? { approved_at: d } : {}) }
@@ -446,7 +447,7 @@ async function openFile(id) {
   const k = packages.find(x => x.id === id); if (!k?.quote_file_path) return;
   const w = window.open('', '_blank');
   const { data, error } = await db.storage.from(QUOTE_BUCKET).createSignedUrl(k.quote_file_path, 600);
-  if (error || !data) { if (w) w.close(); alert('Could not open the file: ' + (error?.message || 'unknown error')); return; }
+  if (error || !data) { if (w) w.close(); uiAlert('Could not open the file: ' + (error?.message || 'unknown error')); return; }
   if (w) w.location.href = data.signedUrl; else window.location.href = data.signedUrl;
 }
 

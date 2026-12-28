@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Image Analysis — Project Logger</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="dialogs.js?v=1"></script>
 <script>
 // View mode is applied before first paint so mode-scoped CSS never flashes.
 (function(){var m='AMIR';try{m=localStorage.getItem('ia-view-mode')||m;}catch(e){}if(m!=='AMIR'&&m!=='EILAM')m='AMIR';document.documentElement.dataset.mode=m;})();
@@ -189,10 +190,6 @@ main { padding: 20px 32px; max-width: 1400px; margin: 0 auto; display: flex; fle
 .btn-cancel { background: #f1f5f9; color: var(--text); } .btn-cancel:hover { background: #e2e8f0; }
 .btn-save   { background: var(--accent); color: #fff; }  .btn-save:hover { background: #4338ca; }
 .btn-delete { background: #fee2e2; color: var(--red); }  .btn-delete:hover { background: #fecaca; }
-#unsaved-overlay { z-index: 400; }
-.unsaved-box { width: 440px; }
-.unsaved-box h2 { font-size: 17px; font-weight: 700; margin-bottom: 8px; }
-.unsaved-box p { font-size: 13.5px; color: var(--muted); line-height: 1.5; }
 
 /* ── Toolbar / filters ── */
 .toolbar { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px; }
@@ -509,18 +506,6 @@ html[data-mode="EILAM"] .cs-mini-bar-fill.over-fill { background: #f4a5a5; }
   </div>
 </div>
 
-<!-- Shown when the backdrop is clicked while the project form has unsaved changes -->
-<div class="overlay" id="unsaved-overlay" role="dialog" aria-modal="true" aria-labelledby="unsaved-title">
-  <div class="modal unsaved-box">
-    <h2 id="unsaved-title">Unsaved changes</h2>
-    <p>You changed this project and have not saved yet. Save the changes or discard them?</p>
-    <div class="modal-btns">
-      <button class="btn-cancel" style="margin-right:auto;" onclick="unsavedChoice('keep')">Keep editing</button>
-      <button class="btn-delete" onclick="unsavedChoice('discard')">Discard changes</button>
-      <button class="btn-save" onclick="unsavedChoice('save')">Save</button>
-    </div>
-  </div>
-</div>
 
 <script>
 const SUPABASE_URL = 'https://yyaqudqtykzyurzpamgr.supabase.co';
@@ -1122,7 +1107,7 @@ async function setProjectStatus(id, s) {
   if (!p || p.status === s) return;
   const old = p.status, today = localISODate();
   const { error } = await db.from('projects').update({ status: s }).eq('id', id);
-  if (error) { alert('Error saving: ' + error.message); return; }
+  if (error) { uiAlert('Error saving: ' + error.message); return; }
   // Waiting periods follow the status, as in the edit form
   if (s === 'Waiting' && old !== 'Waiting') {
     await db.from('waiting_periods').insert({ project_id: id, start_date: today });
@@ -1540,27 +1525,18 @@ function quoteConflicts(d, ext) {
 }
 // Modal that lists mismatches and lets the user pick a value per field. Resolves to {field: 'doc'|'typed'} or null.
 function askQuoteConflicts(conflicts) {
-  return new Promise(resolve => {
-    const ov = document.createElement('div');
-    ov.className = 'overlay open'; ov.style.zIndex = 400;
-    ov.innerHTML = `<div class="modal" style="width:460px;">
-      <h3>The quote file doesn't match what you typed</h3>
-      <p style="font-size:13px;color:var(--muted);margin:0 0 12px;">Choose which value to keep for each field.</p>
+  return uiDialog({
+    title: "The quote file doesn't match what you typed",
+    html: `<div class="uid-msg" style="margin-bottom:10px;">Choose which value to keep for each field.</div>
       <table class="e-table" style="font-size:13px;"><tbody>
         <tr><td></td><td style="color:var(--muted);">You typed</td><td style="color:var(--muted);">In the quote file</td></tr>
         ${conflicts.map((c, i) => `<tr><td><b>${c.label}</b></td>
           <td><label><input type="radio" name="qc${i}" value="typed"> ${escHTML(c.typed)}</label></td>
           <td><label><input type="radio" name="qc${i}" value="doc" checked> ${escHTML(c.doc)}</label></td></tr>`).join('')}
-      </tbody></table>
-      <div class="modal-btns"><button type="button" class="btn-cancel" data-a="cancel">Cancel</button><button type="button" class="btn-save" data-a="ok">Apply</button></div>
-    </div>`;
-    ov.addEventListener('click', e => {
-      const a = e.target.dataset && e.target.dataset.a;
-      if (!a) return;
-      const res = a === 'ok' ? Object.fromEntries(conflicts.map((c, i) => [c.field, ov.querySelector(`input[name=qc${i}]:checked`).value])) : null;
-      ov.remove(); resolve(res);
-    });
-    document.body.appendChild(ov);
+      </tbody></table>`,
+    cancelValue: null,
+    buttons: [{ label: 'Cancel', value: null }, { label: 'Apply', value: 'ok', kind: 'primary', focus: true }],
+    result: (v, root) => v === 'ok' ? Object.fromEntries(conflicts.map((c, i) => [c.field, root.querySelector(`input[name=qc${i}]:checked`).value])) : null,
   });
 }
 async function bankFileChosen(key, input) {
@@ -1593,13 +1569,13 @@ async function bankOpenFile(pid, kid) {
   if (!k?.quote_file_path) return;
   const w = window.open('', '_blank');  // opened inside the click so pop-up blockers allow it
   const { data, error } = await db.storage.from(QUOTE_BUCKET).createSignedUrl(k.quote_file_path, 600);
-  if (error || !data) { if (w) w.close(); alert('Could not open the file: ' + (error?.message || 'unknown error')); return; }
+  if (error || !data) { if (w) w.close(); uiAlert('Could not open the file: ' + (error?.message || 'unknown error')); return; }
   if (w) w.location.href = data.signedUrl; else window.location.href = data.signedUrl;
 }
 
 async function bankWrite(promise) {
   const { error } = await promise;
-  if (error) { alert('Error saving: ' + error.message); return false; }
+  if (error) { uiAlert('Error saving: ' + error.message); return false; }
   bankUI = { menu: null, action: null, edit: null };
   await loadData(); render();
   return true;
@@ -1611,7 +1587,7 @@ async function bankSubmit(key) {
   const pid = draftKeyPid(key);
   const kid = isAdd ? null : key.slice(5);
   const hours = parseFloat(d.hours);
-  if (!(hours > 0)) { alert('Enter the number of hours.'); return; }
+  if (!(hours > 0)) { uiAlert('Enter the number of hours.'); return; }
   const row = { hours, note: String(d.note || '').trim() || null };
   if (d.kind === 'Quote') {
     // Re-check against the uploaded file in case fields were edited after the upload
@@ -1625,7 +1601,7 @@ async function bankSubmit(key) {
       }
     }
     const sentRaw = String(d.sent || '').trim();
-    if (sentRaw && !toISO(sentRaw)) { alert('Enter the sent date as DD/MM/YYYY.'); return; }
+    if (sentRaw && !toISO(sentRaw)) { uiAlert('Enter the sent date as DD/MM/YYYY.'); return; }
     row.hours = parseFloat(d.hours);
     row.amount_ils = String(d.amount ?? '').trim() === '' ? null : parseFloat(d.amount);
     row.quote_no = String(d.quote_no || '').trim() || null;
@@ -1633,7 +1609,7 @@ async function bankSubmit(key) {
     if (d.file) {
       const path = `${pid}/${Date.now()}-${d.file.name.replace(/[^\w.\-]+/g, '_')}`;
       const { error: upErr } = await db.storage.from(QUOTE_BUCKET).upload(path, d.file, { contentType: d.file.type || undefined });
-      if (upErr) { alert('Error uploading the file: ' + upErr.message); return; }
+      if (upErr) { uiAlert('Error uploading the file: ' + upErr.message); return; }
       row.quote_file_path = path; row.quote_file_name = d.file.name;
     }
   }
@@ -1652,7 +1628,7 @@ async function bankSubmit(key) {
 async function bankConfirmStep(pid, kid) {
   const step = bankUI.action?.step;
   const d = toISO(document.getElementById(`bs-date-${kid}`).value.trim());
-  if (!d) { alert('Enter a date as DD/MM/YYYY.'); return; }
+  if (!d) { uiAlert('Enter a date as DD/MM/YYYY.'); return; }
   const k = projects.find(x => x.id === pid)?.packages.find(x => x.id === kid);
   const upd = step === 'approve' ? { approved_at: d }
     : step === 'pay' ? { paid_at: d, paid_channel: document.getElementById(`bs-ch-${kid}`).value, ...(k && !k.approved_at ? { approved_at: d } : {}) }
@@ -1668,7 +1644,7 @@ async function bankUndo(pid, kid) {
   await bankWrite(db.from('hour_packages').update(upd).eq('id', kid));
 }
 async function bankDelete(pid, kid) {
-  if (!confirm('Delete this budget block permanently? To keep a rejected quote in the history, use "Cancel quote" instead.')) return;
+  if (!(await uiConfirm({ title: 'Delete budget block?', message: 'The block will be removed permanently. To keep a rejected quote in the history, use "Cancel quote" instead.', okText: 'Delete', danger: true }))) return;
   const k = projects.find(x => x.id === pid)?.packages.find(x => x.id === kid);
   if (await bankWrite(db.from('hour_packages').delete().eq('id', kid)) && k?.quote_file_path) {
     db.storage.from(QUOTE_BUCKET).remove([k.quote_file_path]);
@@ -1727,7 +1703,7 @@ async function cardAddComment(id) {
   const text = input.value.trim();
   if (!text) return;
   const { error } = await db.from('comments').insert({ project_id: id, comment_date: localISODate(), text });
-  if (error) { alert('Error saving comment: ' + error.message); return; }
+  if (error) { uiAlert('Error saving comment: ' + error.message); return; }
   await loadData(); render();
   document.getElementById(`ci-text-${id}`)?.focus();
 }
@@ -1736,18 +1712,18 @@ function cardCancelLog() { const pid = cardEditLog?.pid; cardEditLog = null; if 
 async function cardSaveLog(pid, lid) {
   const date = toISO(document.getElementById(`le-date-${pid}`).value.trim());
   const hours = parseFloat(document.getElementById(`le-hrs-${pid}`).value);
-  if (!date || isNaN(Date.parse(date))) { alert('Please enter a valid date (DD/MM/YYYY).'); return; }
-  if (!(hours > 0)) { alert('Hours must be more than 0.'); return; }
+  if (!date || isNaN(Date.parse(date))) { uiAlert('Please enter a valid date (DD/MM/YYYY).'); return; }
+  if (!(hours > 0)) { uiAlert('Hours must be more than 0.'); return; }
   const upd = { log_date: date, hours, type: document.getElementById(`le-type-${pid}`).value, note: document.getElementById(`le-note-${pid}`).value.trim() };
   const { error } = await db.from('hour_logs').update(upd).eq('id', lid);
-  if (error) { alert('Error saving entry: ' + error.message); return; }
+  if (error) { uiAlert('Error saving entry: ' + error.message); return; }
   cardEditLog = null;
   await loadData(); render();
 }
 async function cardDeleteRemarks(pid) {
-  if (!confirm('Delete the remarks of this project?')) return;
+  if (!(await uiConfirm({ title: 'Delete remarks?', message: 'The remarks of this project will be removed.', okText: 'Delete', danger: true }))) return;
   const { error } = await db.from('projects').update({ remarks: '' }).eq('id', pid);
-  if (error) { alert('Error deleting remarks: ' + error.message); return; }
+  if (error) { uiAlert('Error deleting remarks: ' + error.message); return; }
   const p = projects.find(x => x.id === pid); if (p) p.remarks = '';
   cardEditRemarks = null;
   refreshCard(pid);
@@ -1758,7 +1734,7 @@ async function cardSaveRemarks(pid) {
   const remarks = document.getElementById(`re-text-${pid}`).value.trim();
   if (!remarks && cardEditRemarks !== pid) return;  // Add with an empty box does nothing
   const { error } = await db.from('projects').update({ remarks }).eq('id', pid);
-  if (error) { alert('Error saving remarks: ' + error.message); return; }
+  if (error) { uiAlert('Error saving remarks: ' + error.message); return; }
   const p = projects.find(x => x.id === pid); if (p) p.remarks = remarks;
   cardEditRemarks = null;
   refreshCard(pid);
@@ -1767,16 +1743,16 @@ function cardEditCommentStart(pid, cid) { cardEditComment = { pid, cid }; refres
 function cardCancelComment() { const pid = cardEditComment?.pid; cardEditComment = null; if (pid) refreshCard(pid); }
 async function cardSaveComment(pid, cid) {
   const text = document.getElementById(`ce-text-${pid}`).value.trim();
-  if (!text) { alert('A comment cannot be empty. Use Delete to remove it.'); return; }
+  if (!text) { uiAlert('A comment cannot be empty. Use Delete to remove it.'); return; }
   const { error } = await db.from('comments').update({ text }).eq('id', cid);
-  if (error) { alert('Error saving comment: ' + error.message); return; }
+  if (error) { uiAlert('Error saving comment: ' + error.message); return; }
   cardEditComment = null;
   await loadData(); render();
 }
 async function cardDeleteComment(pid, cid) {
-  if (!confirm('Delete this comment?')) return;
+  if (!(await uiConfirm({ title: 'Delete comment?', message: 'The comment will be removed permanently.', okText: 'Delete', danger: true }))) return;
   const { error } = await db.from('comments').delete().eq('id', cid);
-  if (error) { alert('Error deleting comment: ' + error.message); return; }
+  if (error) { uiAlert('Error deleting comment: ' + error.message); return; }
   if (cardEditComment?.cid === cid) cardEditComment = null;
   await loadData(); render();
 }
@@ -1804,10 +1780,10 @@ async function addLog(id) {
   const hrs  = parseFloat(document.getElementById(`li-hrs-${id}`).value);
   const type = document.getElementById(`li-type-${id}`).value;
   const note = document.getElementById(`li-note-${id}`).value.trim();
-  if (!date || !hrs || hrs <= 0) { alert('Enter a valid date (DD/MM/YYYY) and hours.'); return; }
+  if (!date || !hrs || hrs <= 0) { uiAlert('Enter a valid date (DD/MM/YYYY) and hours.'); return; }
   showSaving(id);
   const { error } = await db.from('hour_logs').insert({ project_id: id, log_date: date, hours: hrs, type, note });
-  if (error) { alert('Error saving: ' + error.message); return; }
+  if (error) { uiAlert('Error saving: ' + error.message); return; }
   const p = projects.find(x => x.id === id);
   if (p && p.status === 'To Do') {
     await db.from('projects').update({ status: 'In Development' }).eq('id', id);
@@ -1821,7 +1797,7 @@ async function addLog(id) {
 // ── Delete log ──
 async function deleteLog(pid, lid) {
   const { error } = await db.from('hour_logs').delete().eq('id', lid);
-  if (error) { alert('Error: ' + error.message); return; }
+  if (error) { uiAlert('Error: ' + error.message); return; }
   expandedIds.add(pid); openLogIds.add(pid);
   await loadData(); render();
 }
@@ -1831,10 +1807,10 @@ async function addComment(id) {
   const rawDate = document.getElementById(`ci-date-${id}`).value;
   const date = toISO(rawDate);
   const text = document.getElementById(`ci-text-${id}`).value.trim();
-  if (!date || !text) { alert('Enter a valid date (DD/MM/YYYY) and a comment.'); return; }
+  if (!date || !text) { uiAlert('Enter a valid date (DD/MM/YYYY) and a comment.'); return; }
   showSaving(id);
   const { error } = await db.from('comments').insert({ project_id: id, comment_date: date, text });
-  if (error) { alert('Error saving: ' + error.message); return; }
+  if (error) { uiAlert('Error saving: ' + error.message); return; }
   expandedIds.add(id); openCommentIds.add(id);
   await loadData(); render();
 }
@@ -1842,7 +1818,7 @@ async function addComment(id) {
 // ── Delete comment ──
 async function deleteComment(pid, cid) {
   const { error } = await db.from('comments').delete().eq('id', cid);
-  if (error) { alert('Error: ' + error.message); return; }
+  if (error) { uiAlert('Error: ' + error.message); return; }
   expandedIds.add(pid); openCommentIds.add(pid);
   await loadData(); render();
 }
@@ -1852,10 +1828,10 @@ async function setArchived(id, val) {
   // Archiving asks first (both modes); unarchiving is harmless and goes straight through
   if (val) {
     const p = projects.find(x => x.id === id);
-    if (!confirm(`Archive "${p?.name || 'this project'}"?\n\nIt will move to the archive (tick "Show archived" to see it again).`)) return;
+    if (!(await uiConfirm({ title: `Archive "${p?.name || 'this project'}"?`, message: 'The project moves to the archive. Tick "Show archived" to see it again.', okText: 'Archive' }))) return;
   }
   const { error } = await db.from('projects').update({ archived: val }).eq('id', id);
-  if (error) { alert('Error: ' + error.message); return; }
+  if (error) { uiAlert('Error: ' + error.message); return; }
   await loadData(); render();
 }
 
@@ -1911,7 +1887,7 @@ function closeModal() { document.getElementById('modal-overlay').classList.remov
 
 async function saveModal() {
   const name = document.getElementById('m-name').value.trim();
-  if (!name) { alert('Project name required.'); return; }
+  if (!name) { uiAlert('Project name required.'); return; }
   const newStatus = document.getElementById('m-status').value;
   const today = new Date().toISOString().split('T')[0];
 
@@ -1959,7 +1935,7 @@ async function saveModal() {
     }
   } else {
     const { data, error } = await db.from('projects').insert(obj).select();
-    if (error) { alert('Error saving: ' + error.message); return; }
+    if (error) { uiAlert('Error saving: ' + error.message); return; }
     // Notes typed before the project existed are attached now
     if (pendingNotes.length && data?.[0]) {
       await db.from('comments').insert(pendingNotes.map(n => ({ project_id: data[0].id, comment_date: n.comment_date, text: n.text })));
@@ -1974,7 +1950,7 @@ async function saveModal() {
 }
 
 async function deleteProject() {
-  if (!confirm('Delete this project and all its logged hours?')) return;
+  if (!(await uiConfirm({ title: 'Delete project?', message: 'The project and all its logged hours will be deleted. This cannot be undone.', okText: 'Delete project', danger: true }))) return;
   await db.from('projects').delete().eq('id', editingId);
   await loadData(); closeModal(); render();
 }
@@ -1987,20 +1963,22 @@ function modalState() {
   return JSON.stringify([fields, pendingNotes.length]);
 }
 function modalIsDirty() { return modalSnapshot !== null && modalState() !== modalSnapshot; }
-document.getElementById('modal-overlay').addEventListener('click', e => {
+document.getElementById('modal-overlay').addEventListener('click', async e => {
   if (e.target !== e.currentTarget) return;
-  if (modalIsDirty()) document.getElementById('unsaved-overlay').classList.add('open');
-  else closeModal();
-});
-function unsavedChoice(choice) {
-  document.getElementById('unsaved-overlay').classList.remove('open');
+  if (!modalIsDirty()) { closeModal(); return; }
+  // Escape or a click outside the popup returns to the form
+  const choice = await uiDialog({
+    title: 'Unsaved changes',
+    message: 'You changed this project and have not saved yet. Save the changes or discard them?',
+    cancelValue: 'keep',
+    buttons: [
+      { label: 'Keep editing', value: 'keep', left: true },
+      { label: 'Discard changes', value: 'discard', kind: 'danger' },
+      { label: 'Save', value: 'save', kind: 'primary', focus: true },
+    ],
+  });
   if (choice === 'save') saveModal();
   else if (choice === 'discard') closeModal();
-}
-// Clicking outside the popup or pressing Escape returns to the form
-document.getElementById('unsaved-overlay').addEventListener('click', e => { if (e.target === e.currentTarget) unsavedChoice('keep'); });
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && document.getElementById('unsaved-overlay').classList.contains('open')) unsavedChoice('keep');
 });
 
 // ── View mode (AMIR / EILAM) ──
@@ -2028,8 +2006,8 @@ function setEstimateLocked(locked) {
   inp.style.color = locked ? 'var(--muted)' : '';
   document.getElementById('m-budget-unlock').style.display = locked ? '' : 'none';
 }
-function unlockEstimate() {
-  if (!confirm('The initial estimate is meant to stay as first set, so it can be compared with the actual hours. Unlock it to correct a mistake?')) return;
+async function unlockEstimate() {
+  if (!(await uiConfirm({ title: 'Unlock the initial estimate?', message: 'The initial estimate is meant to stay as first set, so it can be compared with the actual hours. Unlock it only to correct a mistake.', okText: 'Unlock' }))) return;
   setEstimateLocked(false);
   document.getElementById('m-budget').focus();
 }
@@ -2085,13 +2063,13 @@ function startNoteEdit(id) { editingNoteId = id; renderModalNotes(); }
 function cancelNoteEdit() { editingNoteId = null; renderModalNotes(); }
 async function saveNoteEdit(id) {
   const text = document.getElementById('m-note-edit').value.trim();
-  if (!text) { alert('A comment cannot be empty. Use Delete to remove it.'); return; }
+  if (!text) { uiAlert('A comment cannot be empty. Use Delete to remove it.'); return; }
   const pending = pendingNotes.find(n => n.id === id);
   if (pending) {
     pending.text = text;
   } else {
     const { error } = await db.from('comments').update({ text }).eq('id', id);
-    if (error) { alert('Error saving comment: ' + error.message); return; }
+    if (error) { uiAlert('Error saving comment: ' + error.message); return; }
     const n = modalNotes().find(x => x.id === id);
     if (n) n.text = text;
     render();
@@ -2100,12 +2078,12 @@ async function saveNoteEdit(id) {
   renderModalNotes();
 }
 async function deleteModalNote(id) {
-  if (!confirm('Delete this comment?')) return;
+  if (!(await uiConfirm({ title: 'Delete comment?', message: 'The comment will be removed permanently.', okText: 'Delete', danger: true }))) return;
   if (pendingNotes.some(n => n.id === id)) {
     pendingNotes = pendingNotes.filter(n => n.id !== id);
   } else {
     const { error } = await db.from('comments').delete().eq('id', id);
-    if (error) { alert('Error deleting comment: ' + error.message); return; }
+    if (error) { uiAlert('Error deleting comment: ' + error.message); return; }
     const p = projects.find(x => x.id === editingId);
     if (p) p.comments = (p.comments || []).filter(c => c.id !== id);
     render();
@@ -2120,7 +2098,7 @@ async function addModalNote() {
   const note = { id: `tmp-${++tmpNoteSeq}`, comment_date: localISODate(), text, created_at: new Date().toISOString() };
   if (editingId) {
     const { data, error } = await db.from('comments').insert({ project_id: editingId, comment_date: note.comment_date, text }).select();
-    if (error) { alert('Error saving comment: ' + error.message); return; }
+    if (error) { uiAlert('Error saving comment: ' + error.message); return; }
     const p = projects.find(x => x.id === editingId);
     if (p) p.comments = [...(p.comments || []), ...(data || [])];
     render();  // refresh the card's comment count behind the dialog

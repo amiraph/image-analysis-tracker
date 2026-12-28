@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Image Analysis — Log</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="dialogs.js?v=1"></script>
 <script>
 // View mode is applied before first paint so mode-scoped CSS never flashes.
 (function(){var m='AMIR';try{m=localStorage.getItem('ia-view-mode')||m;}catch(e){}if(m!=='AMIR'&&m!=='EILAM')m='AMIR';document.documentElement.dataset.mode=m;})();
@@ -339,19 +340,19 @@ function cancelEdit() { editId = null; render(); }
 async function saveEdit(id) {
   const date = toISO(document.getElementById('e-date').value.trim());
   const hours = parseFloat(document.getElementById('e-hrs').value);
-  if (!date || isNaN(Date.parse(date))) { alert('Please enter a valid date (DD/MM/YYYY).'); return; }
-  if (!(hours > 0)) { alert('Hours must be more than 0.'); return; }
+  if (!date || isNaN(Date.parse(date))) { uiAlert('Please enter a valid date (DD/MM/YYYY).'); return; }
+  if (!(hours > 0)) { uiAlert('Hours must be more than 0.'); return; }
   const upd = { log_date: date, hours, type: document.getElementById('e-type').value, note: document.getElementById('e-note').value.trim() };
   const { error } = await db.from('hour_logs').update(upd).eq('id', id);
-  if (error) { alert('Error saving entry: ' + error.message); return; }
+  if (error) { uiAlert('Error saving entry: ' + error.message); return; }
   Object.assign(logs.find(l => l.id === id) || {}, upd);
   editId = null; render();
 }
 async function deleteEntry(id) {
   const l = logs.find(x => x.id === id); if (!l) return;
-  if (!confirm(`Delete this entry?\n${fmtDate(l.log_date)} · ${l.project.name || ''} · ${fmtHrs(l.hours)}h ${l.type}`)) return;
+  if (!(await uiConfirm({ title: 'Delete entry?', message: `${fmtDate(l.log_date)} · ${l.project.name || ''} · ${fmtHrs(l.hours)}h ${l.type}\nThe entry will be removed permanently.`, okText: 'Delete', danger: true }))) return;
   const { error } = await db.from('hour_logs').delete().eq('id', id);
-  if (error) { alert('Error deleting entry: ' + error.message); return; }
+  if (error) { uiAlert('Error deleting entry: ' + error.message); return; }
   logs = logs.filter(x => x.id !== id);
   if (editId === id) editId = null;
   render();
