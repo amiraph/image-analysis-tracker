@@ -85,7 +85,7 @@ table.q tr.cancelled td:not(.acts) { color: var(--muted); }
 .b-chip.sent { background: #e0e7ff; color: #3730a3; }
 .b-chip.approved { background: #fef3c7; color: #92400e; }
 .b-chip.paid { background: #dcfce7; color: #166534; }
-.b-chip.verified { background: #166534; color: #fff; }
+.b-chip.verified { background: #bbf7d0; color: #14532d; }
 .b-chip.cancelled { background: #f3f4f6; color: #6b7280; }
 .b-chip.internal { background: #ede9fe; color: #5b21b6; }
 .acts { white-space: nowrap; text-align: right; }
@@ -96,6 +96,25 @@ table.q tr.cancelled td:not(.acts) { color: var(--muted); }
 .sub-row label { display: flex; flex-direction: column; gap: 3px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); text-align: left; }
 .sub-row input, .sub-row select { border: 1.5px solid var(--border); border-radius: 7px; padding: 5px 8px; font-size: 12.5px; font-family: inherit; background: #fff; }
 .sub-row .danger:hover { border-color: var(--red); color: var(--red); }
+
+/* ── EILAM theme: neutral grey header (also signals the mode) + one soft pastel palette ── */
+html[data-mode="EILAM"] header { background: #eef0f4; border-bottom: 1px solid #dde1e8; }
+html[data-mode="EILAM"] header h1 { color: #1f2937; }
+html[data-mode="EILAM"] header .date { color: #6b7280; }
+html[data-mode="EILAM"] header svg { stroke: #64748b; }
+html[data-mode="EILAM"] header h1 + span { background: #e2e6ee !important; color: #475569 !important; }
+html[data-mode="EILAM"] header a, html[data-mode="EILAM"] header .add-btn {
+  background: #fff !important; color: #374151 !important; border-color: #d6dae3 !important; }
+html[data-mode="EILAM"] header a:hover, html[data-mode="EILAM"] header .add-btn:hover { background: #f8f9fb !important; border-color: #b8bfcc !important; }
+html[data-mode="EILAM"] header [aria-current="page"] { background: #e3e7ef !important; border-color: #c3c9d6 !important; color: #111827 !important; }
+html[data-mode="EILAM"] .mode-toggle { background: #e3e6ec; border-color: #d3d8e1; }
+html[data-mode="EILAM"] .mode-toggle button { color: #6b7280; }
+html[data-mode="EILAM"] .mode-toggle button:hover { color: #374151; }
+html[data-mode="EILAM"] .mode-toggle button[aria-pressed="true"] { background: #fff; color: #111827; box-shadow: 0 1px 2px rgba(17,24,39,.1); }
+html[data-mode="EILAM"] .mode-toggle button:focus-visible { outline-color: var(--accent); }
+/* Status: Running = soft blue, Waiting = soft lavender (distinct, not warning colours) */
+html[data-mode="EILAM"] .b-running { background: #dbeafe; color: #1e40af; }
+html[data-mode="EILAM"] .b-waiting { background: #ede9fe; color: #5b21b6; }
 </style>
 </head>
 <body>
@@ -118,7 +137,7 @@ table.q tr.cancelled td:not(.acts) { color: var(--muted); }
       </div>
       <a class="nav-btn" href="index.html">📋 Projects</a>
       <a class="nav-btn" href="team.html">👥 Team</a>
-      <a class="nav-btn active" href="quotes.html" data-mode-only="EILAM">🧾 Quotes</a>
+      <a class="nav-btn active" href="quotes.html" aria-current="page" data-mode-only="EILAM">🧾 Quotes</a>
     </div>
   </header>
 
