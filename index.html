@@ -189,6 +189,10 @@ main { padding: 20px 32px; max-width: 1400px; margin: 0 auto; display: flex; fle
 .btn-cancel { background: #f1f5f9; color: var(--text); } .btn-cancel:hover { background: #e2e8f0; }
 .btn-save   { background: var(--accent); color: #fff; }  .btn-save:hover { background: #4338ca; }
 .btn-delete { background: #fee2e2; color: var(--red); }  .btn-delete:hover { background: #fecaca; }
+#unsaved-overlay { z-index: 400; }
+.unsaved-box { width: 440px; }
+.unsaved-box h2 { font-size: 17px; font-weight: 700; margin-bottom: 8px; }
+.unsaved-box p { font-size: 13.5px; color: var(--muted); line-height: 1.5; }
 
 /* ── Toolbar / filters ── */
 .toolbar { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px; }
@@ -485,6 +489,19 @@ html[data-mode="EILAM"] .cs-mini-bar-fill.over-fill { background: #f4a5a5; }
       <button class="btn-delete" id="modal-del" style="display:none;margin-right:auto;" onclick="deleteProject()">Delete Project</button>
       <button class="btn-cancel" onclick="closeModal()">Cancel</button>
       <button class="btn-save" onclick="saveModal()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Shown when the backdrop is clicked while the project form has unsaved changes -->
+<div class="overlay" id="unsaved-overlay" role="dialog" aria-modal="true" aria-labelledby="unsaved-title">
+  <div class="modal unsaved-box">
+    <h2 id="unsaved-title">Unsaved changes</h2>
+    <p>You changed this project and have not saved yet. Save the changes or discard them?</p>
+    <div class="modal-btns">
+      <button class="btn-cancel" style="margin-right:auto;" onclick="unsavedChoice('keep')">Keep editing</button>
+      <button class="btn-delete" onclick="unsavedChoice('discard')">Discard changes</button>
+      <button class="btn-save" onclick="unsavedChoice('save')">Save</button>
     </div>
   </div>
 </div>
@@ -1844,6 +1861,7 @@ function openAddModal() {
   document.getElementById('modal-del').style.display = 'none';
   document.getElementById('modal-overlay').classList.add('open');
   document.querySelector('#modal-overlay .modal').scrollTop = 0;
+  modalSnapshot = modalState();
 }
 
 function openEditModal(id) {
@@ -1870,6 +1888,7 @@ function openEditModal(id) {
   document.getElementById('modal-del').style.display      = '';
   document.getElementById('modal-overlay').classList.add('open');
   document.querySelector('#modal-overlay .modal').scrollTop = 0;
+  modalSnapshot = modalState();
 }
 
 function closeModal() { document.getElementById('modal-overlay').classList.remove('open'); }
@@ -1944,8 +1963,28 @@ async function deleteProject() {
   await loadData(); closeModal(); render();
 }
 
+// ── Unsaved-changes guard: a backdrop click closes the form only when nothing was changed ──
+let modalSnapshot = null;
+function modalState() {
+  const fields = [...document.querySelectorAll('#modal-overlay .modal input, #modal-overlay .modal select, #modal-overlay .modal textarea')]
+    .map(el => el.type === 'checkbox' ? el.checked : el.value);
+  return JSON.stringify([fields, pendingNotes.length]);
+}
+function modalIsDirty() { return modalSnapshot !== null && modalState() !== modalSnapshot; }
 document.getElementById('modal-overlay').addEventListener('click', e => {
-  if (e.target === e.currentTarget) closeModal();
+  if (e.target !== e.currentTarget) return;
+  if (modalIsDirty()) document.getElementById('unsaved-overlay').classList.add('open');
+  else closeModal();
+});
+function unsavedChoice(choice) {
+  document.getElementById('unsaved-overlay').classList.remove('open');
+  if (choice === 'save') saveModal();
+  else if (choice === 'discard') closeModal();
+}
+// Clicking outside the popup or pressing Escape returns to the form
+document.getElementById('unsaved-overlay').addEventListener('click', e => { if (e.target === e.currentTarget) unsavedChoice('keep'); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.getElementById('unsaved-overlay').classList.contains('open')) unsavedChoice('keep');
 });
 
 // ── View mode (AMIR / EILAM) ──
