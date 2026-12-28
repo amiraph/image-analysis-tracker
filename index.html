@@ -343,8 +343,12 @@ html[data-mode="EILAM"] .page-tabs a:hover { color: #111827 !important; }
 html[data-mode="EILAM"] .page-tabs a[aria-current="page"] { background: #fff !important; color: #111827 !important; box-shadow: 0 1px 2px rgba(17,24,39,.1); }
 html[data-mode="EILAM"] .page-tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* + Add Project is an action, not a choice: soft purple fill */
-html[data-mode="EILAM"] header .add-btn { background: #ede9fe !important; color: #4c1d95 !important; border-color: #ddd6fe !important; }
-html[data-mode="EILAM"] header .add-btn:hover { background: #e4dcfd !important; border-color: #c4b5fd !important; }
+/* EILAM: + Add Project lives in the Projects toolbar (page action), header stays global and identical on all pages */
+.toolbar-add { margin-left: auto; background: #ede9fe; color: #4c1d95; border: 1.5px solid #ddd6fe; border-radius: 8px;
+  padding: 7px 16px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.toolbar-add:hover { background: #e4dcfd; border-color: #c4b5fd; }
+.toolbar-add:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html[data-mode="EILAM"] .archive-toggle { margin-left: 8px; }
 html[data-mode="EILAM"] .mode-toggle { background: #d0d5de; border-color: #c2c8d3; }
 html[data-mode="EILAM"] .mode-toggle button { color: #4b5563; }
 html[data-mode="EILAM"] .mode-toggle button:hover { color: #111827; }
@@ -383,7 +387,7 @@ html[data-mode="EILAM"] .cs-mini-bar-fill.over-fill { background: #f4a5a5; }
         <a href="team.html" style="background:rgba(255,255,255,.15);color:#fff;border:1.5px solid rgba(255,255,255,.3);border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;text-decoration:none;">👥 Team</a>
         <a href="quotes.html" data-mode-only="EILAM" style="background:rgba(255,255,255,.15);color:#fff;border:1.5px solid rgba(255,255,255,.3);border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;text-decoration:none;">🧾 Quotes</a>
       </nav>
-      <button class="add-btn" style="margin-left:0;" onclick="openAddModal()">+ Add Project</button>
+      <button class="add-btn" data-mode-only="AMIR" style="margin-left:0;" onclick="openAddModal()">+ Add Project</button>
     </div>
   </header>
   <div class="summary-bar" id="summary-bar" data-mode-only="AMIR"></div>
@@ -406,6 +410,7 @@ html[data-mode="EILAM"] .cs-mini-bar-fill.over-fill { background: #f4a5a5; }
         <input type="checkbox" id="filter-archived" onchange="showArchived=this.checked; render();"/>
         Show archived <span id="archived-count-badge"></span>
       </label>
+      <button class="toolbar-add" data-mode-only="EILAM" onclick="openAddModal()">+ Add Project</button>
     </div>
     <div class="sec">Projects</div>
     <div class="cards-grid" id="main-cards"></div>
