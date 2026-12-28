@@ -233,8 +233,8 @@ html[data-mode="EILAM"] .cards-grid { align-items: start; }  /* an open panel mu
 .e-owner { font-size: 11.5px; color: var(--muted); }
 .e-hours { font-size: 11px; color: var(--muted); margin-top: 3px; white-space: nowrap; }
 .e-hours .over { color: var(--red); font-weight: 700; margin-left: 6px; }
-.e-actions { display: flex; flex-wrap: wrap; gap: 5px; padding: 8px 14px 9px; border-top: 1px solid var(--border); background: #fafbff; }
-.e-actions .log-toggle-btn, .e-actions .edit-btn { padding: 4px 8px; font-size: 11.5px; white-space: nowrap; }
+.e-actions { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 10px 9px; border-top: 1px solid var(--border); background: #fafbff; }
+.e-actions .log-toggle-btn, .e-actions .edit-btn { padding: 3px 7px; font-size: 11px; white-space: nowrap; }
 .e-panel { border-top: 1px solid var(--border); padding: 12px 16px; background: #fff; }
 .e-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-end; }
 .e-row label { display: flex; flex-direction: column; gap: 3px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
@@ -254,6 +254,35 @@ html[data-mode="EILAM"] .cards-grid { align-items: start; }  /* an open panel mu
 .e-table .n { overflow-wrap: anywhere; }
 .e-table .x { width: 1%; white-space: nowrap; text-align: right; }
 .e-empty { font-size: 12px; color: var(--muted); font-style: italic; padding: 6px 0; }
+.e-unpaid { color: #b45309; font-weight: 600; margin-left: 6px; }
+/* ── Budget (hour bank) panel ── */
+.b-sum { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 10px; }
+.b-sum b { color: var(--text); font-variant-numeric: tabular-nums; }
+.b-sum .red b, .b-sum .red { color: var(--red); }
+.b-add { padding-bottom: 10px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+.b-item { padding: 8px 0; border-bottom: 1px solid #f3f4f6; }
+.b-item:last-child { border-bottom: none; }
+.b-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; }
+.b-line .lbl { font-weight: 600; }
+.b-line .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.b-line .acts { margin-left: auto; display: flex; gap: 4px; align-items: center; }
+.b-dates { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.b-item.cancelled .lbl, .b-item.cancelled .num { text-decoration: line-through; color: var(--muted); }
+.b-chip { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 99px; white-space: nowrap; }
+.b-chip.sent { background: #e0e7ff; color: #3730a3; }
+.b-chip.approved { background: #fef3c7; color: #92400e; }
+.b-chip.paid { background: #dcfce7; color: #166534; }
+.b-chip.verified { background: #166534; color: #fff; }
+.b-chip.cancelled { background: #f3f4f6; color: #6b7280; }
+.b-chip.internal { background: #ede9fe; color: #5b21b6; }
+.b-chip.legacy { background: #f3f4f6; color: #4b5563; }
+.b-sub { margin-top: 6px; padding: 8px; background: #fafbfc; border: 1px solid var(--border); border-radius: 8px; }
+.b-menu { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.b-menu button { border: 1px solid var(--border); background: #fff; border-radius: 6px; padding: 3px 9px; font-size: 11.5px; cursor: pointer; color: var(--text); }
+.b-menu button:hover { border-color: var(--accent); }
+.b-menu button.danger:hover { border-color: var(--red); color: var(--red); }
+.b-more { border: none; background: none; color: var(--muted); font-size: 16px; line-height: 1; padding: 2px 6px; border-radius: 5px; cursor: pointer; }
+.b-more:hover { background: #eef0f6; color: var(--text); }
 /* ── View mode toggle (AMIR / EILAM) ── */
 .mode-toggle { display: inline-flex; background: rgba(255,255,255,.15); border: 1.5px solid rgba(255,255,255,.35); border-radius: 99px; padding: 2px; }
 .mode-toggle button { background: transparent; border: 0; color: rgba(255,255,255,.8); font: 700 11px/1 'Segoe UI', system-ui, sans-serif; letter-spacing: .06em; padding: 6px 12px; border-radius: 99px; cursor: pointer; }
@@ -347,7 +376,7 @@ html[data-mode="AMIR"] [data-mode-only="EILAM"], html[data-mode="EILAM"] [data-m
       <div class="field"><label>Deadline</label><input type="text" id="m-deadline" placeholder="DD/MM/YYYY" maxlength="10" oninput="autoFmtDate(this)"/></div>
     </div>
     <div class="two-col">
-      <div class="field"><label for="m-budget">Initial Estimate (hrs)</label><input type="number" id="m-budget" min="1" placeholder="40"/></div>
+      <div class="field"><label for="m-budget">Initial Estimate (hrs) <button type="button" id="m-budget-unlock" onclick="unlockEstimate()" style="display:none;border:none;background:none;color:var(--accent);font-size:11px;cursor:pointer;padding:0 0 0 4px;text-transform:none;letter-spacing:0;">🔒 Unlock</button></label><input type="number" id="m-budget" min="1" placeholder="40"/></div>
       <div class="field"><label>Status</label>
         <select id="m-status">
           <option>To Do</option><option>In Development</option><option>Running</option><option>Waiting</option><option>Done</option>
@@ -455,7 +484,7 @@ function autoFmtDate(input) {
   input.value = v.slice(0,10);
 }
 function todayDDMMYYYY() {
-  return fmtDate(new Date().toISOString().split('T')[0]);
+  return fmtDate(localISODate());
 }
 
 // ── Computed helpers ──
@@ -941,7 +970,7 @@ function buildEilamCard(p) {
   const lg   = loggedHrs(p);
   const bud  = approvedBudget(p);
   const over = lg > bud;
-  const pct  = bud > 0 ? Math.min(lg / bud, 1) * 100 : (lg > 0 ? 100 : 0);
+  const unpaid = unpaidApprovedHrs(p);
   const pace = paceStatus(p);
   const today = new Date(); today.setHours(0,0,0,0);
 
@@ -978,21 +1007,21 @@ function buildEilamCard(p) {
       ${p.remarks ? `<div class="cs-remarks">${escHTML(p.remarks)}</div>` : ''}
       <div class="cs-progress">
         <div class="cs-bar-wrap">
-          <div class="cs-mini-bar-track${over?' over':''}">
-            <div class="cs-mini-bar-fill${over?' over-fill':''}" style="width:${pct}%;"></div>
-          </div>
-          <div class="e-hours">${fmtHrs(lg)} / ${fmtHrs(bud)}h${over ? '<span class="over">Over Budget</span>' : ''}</div>
+          ${eilamBarHTML(lg, bud, unpaid)}
+          <div class="e-hours">${fmtHrs(lg)} / ${fmtHrs(bud)}h${over ? '<span class="over">Over Budget</span>' : ''}${unpaid > 0 ? `<span class="e-unpaid">${fmtHrs(unpaid)}h approved, not paid</span>` : ''}</div>
         </div>
         <div class="cs-deadline ${daysLeftClass}">${daysLeftStr}</div>
       </div>
     </div>
     <div class="e-actions">
-      <button class="log-toggle-btn${panel==='log'?' active':''}" onclick="toggleEilamPanel('${p.id}','log')">＋ Log Hours <span style="font-weight:400;">(${nLogs})</span></button>
-      <button class="log-toggle-btn${panel==='comments'?' active':''}" onclick="toggleEilamPanel('${p.id}','comments')">💬 Comments <span style="font-weight:400;">(${nComments})</span></button>
-      <button class="edit-btn" onclick="openEditModal('${p.id}')">✎ Edit</button>
-      <button class="edit-btn" onclick="setArchived('${p.id}', ${p.archived ? 'false' : 'true'})">${p.archived ? '↩ Unarchive' : '🗄 Archive'}</button>
+      <button class="log-toggle-btn${panel==='log'?' active':''}" onclick="toggleEilamPanel('${p.id}','log')">+ Log Hours <span style="font-weight:400;">(${nLogs})</span></button>
+      <button class="log-toggle-btn${panel==='comments'?' active':''}" onclick="toggleEilamPanel('${p.id}','comments')">Comments <span style="font-weight:400;">(${nComments})</span></button>
+      <button class="log-toggle-btn${panel==='budget'?' active':''}" onclick="toggleEilamPanel('${p.id}','budget')">Budget</button>
+      <button class="edit-btn" onclick="openEditModal('${p.id}')">Edit</button>
+      <button class="edit-btn" onclick="setArchived('${p.id}', ${p.archived ? 'false' : 'true'})">${p.archived ? 'Unarchive' : 'Archive'}</button>
     </div>
     ${panel === 'log' ? eilamLogPanelHTML(p) : ''}
+    ${panel === 'budget' ? budgetPanelHTML(p) : ''}
     ${panel === 'comments' ? eilamCommentsPanelHTML(p) : ''}
   `;
   return card;
@@ -1043,6 +1072,215 @@ function eilamCommentsPanelHTML(p) {
   </div>`;
 }
 
+// ── Hour bank (Budget panel) ──
+const PAID_CHANNELS = ['E-Log', 'Y-Log'];  // rename here if the labels change
+let bankUI = { menu: null, action: null, edit: null };  // open ⋯ menu / step form / edit form (package ids)
+
+function pkgStatus(k) {
+  if (k.cancelled_at) return 'Cancelled';
+  if (k.kind === 'Legacy') return 'Opening balance';
+  if (k.kind === 'Internal') return 'Internal';
+  if (k.verified_at) return 'Verified';
+  if (k.paid_at) return 'Paid';
+  if (k.approved_at) return 'Approved';
+  return 'Quote sent';
+}
+const STATUS_CHIP = { 'Quote sent': 'sent', 'Approved': 'approved', 'Paid': 'paid', 'Verified': 'verified', 'Cancelled': 'cancelled', 'Internal': 'internal', 'Opening balance': 'legacy' };
+const NEXT_STEP = { 'Quote sent': ['approve', 'Mark approved'], 'Approved': ['pay', 'Mark paid'], 'Paid': ['verify', 'Mark verified'] };
+
+function unpaidApprovedHrs(p) {
+  return (p.packages || []).filter(k => k.kind === 'Quote' && k.approved_at && !k.paid_at && !k.cancelled_at)
+    .reduce((s, k) => s + Number(k.hours || 0), 0);
+}
+function pendingHrs(p) {
+  return (p.packages || []).filter(k => k.kind === 'Quote' && !k.approved_at && !k.cancelled_at)
+    .reduce((s, k) => s + Number(k.hours || 0), 0);
+}
+function fmtILS(n) { return '₪' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
+
+// Mini hours bar: green = logged, yellow band = approved but unpaid hours (amber where already worked), red = over budget
+function eilamBarHTML(lg, bud, unpaid) {
+  if (lg > bud) {
+    return `<div class="cs-mini-bar-track over"><div class="cs-mini-bar-fill over-fill" style="width:100%;"></div></div>`;
+  }
+  if (bud <= 0) return `<div class="cs-mini-bar-track"></div>`;
+  const paidEnd = Math.max(0, bud - unpaid);
+  const pctOf = h => (h / bud * 100).toFixed(2) + '%';
+  const greenW = Math.min(lg, paidEnd), amberW = Math.max(0, lg - paidEnd);
+  return `<div class="cs-mini-bar-track" style="position:relative;">
+    ${unpaid > 0 ? `<div style="position:absolute;top:0;bottom:0;left:${pctOf(paidEnd)};right:0;background:#fde68a;" title="${fmtHrs(unpaid)}h approved, not paid"></div>` : ''}
+    <div class="cs-mini-bar-fill" style="position:absolute;top:0;bottom:0;left:0;width:${pctOf(greenW)};"></div>
+    ${amberW > 0 ? `<div style="position:absolute;top:0;bottom:0;left:${pctOf(paidEnd)};width:${pctOf(amberW)};background:#f59e0b;"></div>` : ''}
+  </div>`;
+}
+
+function budgetPanelHTML(p) {
+  const lg = loggedHrs(p), bud = approvedBudget(p), pend = pendingHrs(p), unpaid = unpaidApprovedHrs(p);
+  const quotes = (p.packages || []).filter(k => k.kind === 'Quote' && !k.cancelled_at);
+  const ilsApproved = quotes.filter(k => k.approved_at).reduce((s, k) => s + Number(k.amount_ils || 0), 0);
+  const ilsPaid = quotes.filter(k => k.paid_at).reduce((s, k) => s + Number(k.amount_ils || 0), 0);
+  const rem = bud - lg;
+  const list = [...(p.packages || [])].sort((a, b) =>
+    (b.sent_at || b.created_at || '').localeCompare(a.sent_at || a.created_at || '') || (b.created_at || '').localeCompare(a.created_at || ''));
+  const id = p.id;
+  return `<div class="e-panel">
+    <div class="b-sum">
+      <span>Approved <b>${fmtHrs(bud)}h</b></span><span>Logged <b>${fmtHrs(lg)}h</b></span>
+      <span class="${rem < 0 ? 'red' : ''}">${rem < 0 ? 'Over by' : 'Remaining'} <b>${fmtHrs(Math.abs(rem))}h</b></span>
+      ${pend > 0 ? `<span>Pending <b>${fmtHrs(pend)}h</b></span>` : ''}
+      ${unpaid > 0 ? `<span style="color:#b45309;">Unpaid <b style="color:#b45309;">${fmtHrs(unpaid)}h</b></span>` : ''}
+      ${ilsApproved || ilsPaid ? `<span>₪ approved <b>${fmtILS(ilsApproved)}</b> · paid <b>${fmtILS(ilsPaid)}</b></span>` : ''}
+    </div>
+    <div class="b-add">
+      <div class="e-row">
+        <label>Kind<select id="bk-kind-${id}" onchange="bankKindChanged('${id}')"><option value="Quote">Quote</option><option value="Internal">Internal</option></select></label>
+        <label>Hours<input type="number" id="bk-hrs-${id}" min="0.5" step="0.5" placeholder="10" style="width:66px;"/></label>
+        <label class="bk-q-${id}">₪ Amount<input type="number" id="bk-ils-${id}" min="0" step="1" placeholder="1000" style="width:86px;"/></label>
+        <label class="bk-q-${id}">Quote #<input type="text" id="bk-qno-${id}" placeholder="019270003" style="width:100px;"/></label>
+        <label class="bk-q-${id}">Sent<input type="text" id="bk-sent-${id}" value="${todayDDMMYYYY()}" maxlength="10" oninput="autoFmtDate(this)" style="width:96px;"/></label>
+        <button type="button" class="e-btn" onclick="bankAdd('${id}')">Add block</button>
+      </div>
+    </div>
+    ${list.length ? list.map(k => bankItemHTML(p, k)).join('') : '<div class="e-empty">No hour blocks yet.</div>'}
+  </div>`;
+}
+
+function bankItemHTML(p, k) {
+  const st = pkgStatus(k);
+  // The chip already names Internal / Opening balance blocks; only quotes need a label
+  const lbl = k.kind === 'Quote' ? (k.quote_no ? `Quote #${escHTML(k.quote_no)}` : 'Quote') : '';
+  const dates = [
+    k.sent_at && `Sent ${fmtDate(k.sent_at)}`,
+    k.approved_at && `Approved ${fmtDate(k.approved_at)}`,
+    k.paid_at && `Paid${k.paid_channel ? ` (${escHTML(k.paid_channel)})` : ''} ${fmtDate(k.paid_at)}`,
+    k.verified_at && `Verified ${fmtDate(k.verified_at)}`,
+    k.cancelled_at && `Cancelled ${fmtDate(k.cancelled_at)}`,
+  ].filter(Boolean).join(' · ');
+  const next = !k.cancelled_at && NEXT_STEP[st];
+  const pid = p.id, kid = k.id;
+  let sub = '';
+  if (bankUI.action && bankUI.action.id === kid) {
+    const step = bankUI.action.step;
+    sub = `<div class="b-sub e-row">
+      <label>${step === 'approve' ? 'Approved on' : step === 'pay' ? 'Paid on' : step === 'verify' ? 'Verified on' : 'Cancelled on'}
+        <input type="text" id="bs-date-${kid}" value="${todayDDMMYYYY()}" maxlength="10" oninput="autoFmtDate(this)" style="width:96px;"/></label>
+      ${step === 'pay' ? `<label>Channel<select id="bs-ch-${kid}">${PAID_CHANNELS.map(c => `<option>${c}</option>`).join('')}</select></label>` : ''}
+      <button type="button" class="e-btn" onclick="bankConfirmStep('${pid}','${kid}')">Confirm</button>
+      <button type="button" class="e-btn" onclick="bankCloseUI('${pid}')">Cancel</button>
+    </div>`;
+  } else if (bankUI.edit === kid) {
+    sub = `<div class="b-sub e-row">
+      <label>Hours<input type="number" id="be-hrs-${kid}" value="${k.hours}" min="0.5" step="0.5" style="width:66px;"/></label>
+      ${k.kind === 'Quote' ? `
+      <label>₪ Amount<input type="number" id="be-ils-${kid}" value="${k.amount_ils ?? ''}" min="0" step="1" style="width:86px;"/></label>
+      <label>Quote #<input type="text" id="be-qno-${kid}" value="${escHTML(k.quote_no || '')}" style="width:100px;"/></label>
+      <label>Sent<input type="text" id="be-sent-${kid}" value="${fromISO(k.sent_at)}" maxlength="10" oninput="autoFmtDate(this)" style="width:96px;"/></label>` : ''}
+      <label class="grow">Note<input type="text" id="be-note-${kid}" value="${escHTML(k.note || '')}"/></label>
+      <button type="button" class="e-btn" onclick="bankSaveEdit('${pid}','${kid}')">Save</button>
+      <button type="button" class="e-btn" onclick="bankCloseUI('${pid}')">Cancel</button>
+    </div>`;
+  } else if (bankUI.menu === kid) {
+    const canUndo = k.cancelled_at || k.verified_at || k.paid_at || k.approved_at;
+    sub = `<div class="b-menu">
+      <button type="button" onclick="bankOpen('${pid}','edit','${kid}')">Edit</button>
+      ${canUndo ? `<button type="button" onclick="bankUndo('${pid}','${kid}')">Undo last step</button>` : ''}
+      ${k.kind === 'Quote' && !k.cancelled_at ? `<button type="button" onclick="bankOpen('${pid}','action','${kid}','cancel')">Cancel quote</button>` : ''}
+      <button type="button" class="danger" onclick="bankDelete('${pid}','${kid}')">Delete</button>
+    </div>`;
+  }
+  return `<div class="b-item${k.cancelled_at ? ' cancelled' : ''}">
+    <div class="b-line">
+      <span class="b-chip ${STATUS_CHIP[st]}">${st}${st === 'Paid' && k.paid_channel ? ` (${escHTML(k.paid_channel)})` : ''}${st === 'Verified' ? ' ✓' : ''}</span>
+      <span class="lbl">${lbl}</span>
+      <span class="num">${fmtHrs(k.hours)}h</span>
+      ${k.amount_ils != null ? `<span class="num">${fmtILS(k.amount_ils)}</span>` : ''}
+      <span class="acts">
+        ${next ? `<button type="button" class="e-btn" style="padding:3px 9px;font-size:11.5px;" onclick="bankOpen('${pid}','action','${kid}','${next[0]}')">${next[1]}</button>` : ''}
+        <button type="button" class="b-more" title="More actions" aria-label="More actions" onclick="bankOpen('${pid}','menu','${kid}')">⋯</button>
+      </span>
+    </div>
+    ${dates || k.note ? `<div class="b-dates">${dates}${dates && k.note ? ' · ' : ''}${escHTML(k.note || '')}</div>` : ''}
+    ${sub}
+  </div>`;
+}
+
+function bankKindChanged(pid) {
+  const quote = document.getElementById(`bk-kind-${pid}`).value === 'Quote';
+  document.querySelectorAll(`.bk-q-${pid}`).forEach(el => el.style.display = quote ? '' : 'none');
+}
+function bankOpen(pid, what, kid, step) {
+  const same = what === 'menu' ? bankUI.menu === kid : what === 'edit' ? bankUI.edit === kid : (bankUI.action && bankUI.action.id === kid && bankUI.action.step === step);
+  bankUI = { menu: null, action: null, edit: null };
+  if (!same) {
+    if (what === 'menu') bankUI.menu = kid;
+    else if (what === 'edit') bankUI.edit = kid;
+    else bankUI.action = { id: kid, step };
+  }
+  refreshCard(pid, bankUI.action ? `bs-date-${kid}` : bankUI.edit ? `be-hrs-${kid}` : null);
+}
+function bankCloseUI(pid) { bankUI = { menu: null, action: null, edit: null }; refreshCard(pid); }
+
+async function bankWrite(promise) {
+  const { error } = await promise;
+  if (error) { alert('Error saving: ' + error.message); return false; }
+  bankUI = { menu: null, action: null, edit: null };
+  await loadData(); render();
+  return true;
+}
+async function bankAdd(pid) {
+  const kind  = document.getElementById(`bk-kind-${pid}`).value;
+  const hours = parseFloat(document.getElementById(`bk-hrs-${pid}`).value);
+  if (!(hours > 0)) { alert('Enter the number of hours.'); return; }
+  const row = { project_id: pid, kind, hours };
+  if (kind === 'Quote') {
+    const ils = document.getElementById(`bk-ils-${pid}`).value;
+    const sentRaw = document.getElementById(`bk-sent-${pid}`).value.trim();
+    const sent = sentRaw ? toISO(sentRaw) : null;
+    if (sentRaw && !sent) { alert('Enter the sent date as DD/MM/YYYY.'); return; }
+    row.amount_ils = ils === '' ? null : parseFloat(ils);
+    row.quote_no = document.getElementById(`bk-qno-${pid}`).value.trim() || null;
+    row.sent_at = sent || localISODate();
+  }
+  await bankWrite(db.from('hour_packages').insert(row));
+}
+async function bankConfirmStep(pid, kid) {
+  const step = bankUI.action?.step;
+  const d = toISO(document.getElementById(`bs-date-${kid}`).value.trim());
+  if (!d) { alert('Enter a date as DD/MM/YYYY.'); return; }
+  const k = projects.find(x => x.id === pid)?.packages.find(x => x.id === kid);
+  const upd = step === 'approve' ? { approved_at: d }
+    : step === 'pay' ? { paid_at: d, paid_channel: document.getElementById(`bs-ch-${kid}`).value, ...(k && !k.approved_at ? { approved_at: d } : {}) }
+    : step === 'verify' ? { verified_at: d }
+    : { cancelled_at: d };
+  await bankWrite(db.from('hour_packages').update(upd).eq('id', kid));
+}
+async function bankUndo(pid, kid) {
+  const k = projects.find(x => x.id === pid)?.packages.find(x => x.id === kid);
+  if (!k) return;
+  const upd = k.cancelled_at ? { cancelled_at: null } : k.verified_at ? { verified_at: null }
+    : k.paid_at ? { paid_at: null, paid_channel: null } : { approved_at: null };
+  await bankWrite(db.from('hour_packages').update(upd).eq('id', kid));
+}
+async function bankSaveEdit(pid, kid) {
+  const k = projects.find(x => x.id === pid)?.packages.find(x => x.id === kid);
+  const hours = parseFloat(document.getElementById(`be-hrs-${kid}`).value);
+  if (!(hours > 0)) { alert('Hours must be greater than 0.'); return; }
+  const upd = { hours, note: document.getElementById(`be-note-${kid}`).value.trim() || null };
+  if (k?.kind === 'Quote') {
+    const ils = document.getElementById(`be-ils-${kid}`).value;
+    const sentRaw = document.getElementById(`be-sent-${kid}`).value.trim();
+    if (sentRaw && !toISO(sentRaw)) { alert('Enter the sent date as DD/MM/YYYY.'); return; }
+    upd.amount_ils = ils === '' ? null : parseFloat(ils);
+    upd.quote_no = document.getElementById(`be-qno-${kid}`).value.trim() || null;
+    upd.sent_at = sentRaw ? toISO(sentRaw) : null;
+  }
+  await bankWrite(db.from('hour_packages').update(upd).eq('id', kid));
+}
+async function bankDelete(pid, kid) {
+  if (!confirm('Delete this hour block permanently? To keep a rejected quote in the history, use "Cancel quote" instead.')) return;
+  await bankWrite(db.from('hour_packages').delete().eq('id', kid));
+}
+
 // Rebuild one card in place (keeps scroll position and the rest of the grid untouched)
 function refreshCard(id, focusId) {
   const p = projects.find(x => x.id === id);
@@ -1053,7 +1291,8 @@ function refreshCard(id, focusId) {
 function toggleEilamPanel(id, which) {
   eilamPanel[id] = eilamPanel[id] === which ? null : which;
   cardEditComment = null;
-  refreshCard(id, eilamPanel[id] === 'log' ? `li-hrs-${id}` : eilamPanel[id] === 'comments' ? `ci-text-${id}` : null);
+  bankUI = { menu: null, action: null, edit: null };
+  refreshCard(id, eilamPanel[id] === 'log' ? `li-hrs-${id}` : eilamPanel[id] === 'comments' ? `ci-text-${id}` : eilamPanel[id] === 'budget' ? `bk-hrs-${id}` : null);
 }
 function toggleEilamLogList(id) {
   if (eilamLogListOpen.has(id)) eilamLogListOpen.delete(id); else eilamLogListOpen.add(id);
@@ -1170,6 +1409,7 @@ function openAddModal() {
   renderModalNotes();
   document.getElementById('m-start').value   = todayDDMMYYYY();
   document.getElementById('m-budget').value  = 40;
+  setEstimateLocked(false);
   document.getElementById('m-status').value  = 'To Do';
   document.getElementById('m-client-type').value = '';
   document.getElementById('m-imaging-type').value = '';
@@ -1195,6 +1435,7 @@ function openEditModal(id) {
   document.getElementById('m-start').value                = fromISO(p.start_date);
   document.getElementById('m-deadline').value             = fromISO(p.deadline);
   document.getElementById('m-budget').value               = p.budget_hrs;
+  setEstimateLocked(true);
   document.getElementById('m-status').value               = p.status;
   document.getElementById('m-client-type').value           = p.client_type || '';
   document.getElementById('m-imaging-type').value          = p.imaging_type || '';
@@ -1296,6 +1537,19 @@ const IMAGING_TYPES = ['Microscopy', 'EM', 'CT', 'MRI', 'Ultrasound'];
 let clientTypeSupported = false;  // set in init() by probing the projects table
 let imagingTypeSupported = false; // same, for projects.imaging_type
 let descriptionSupported = false;  // same, for projects.description
+
+// Initial estimate is set once at creation; editing it later needs an explicit unlock
+function setEstimateLocked(locked) {
+  const inp = document.getElementById('m-budget');
+  inp.readOnly = locked;
+  inp.style.color = locked ? 'var(--muted)' : '';
+  document.getElementById('m-budget-unlock').style.display = locked ? '' : 'none';
+}
+function unlockEstimate() {
+  if (!confirm('The initial estimate is meant to stay as first set, so it can be compared with the actual hours. Unlock it to correct a mistake?')) return;
+  setEstimateLocked(false);
+  document.getElementById('m-budget').focus();
+}
 
 // ── Notes in the edit form (stored in the existing `comments` table,
 // so they also appear in the card's Comments panel) ──
