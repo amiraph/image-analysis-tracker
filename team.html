@@ -35,6 +35,7 @@ header .date { color: rgba(255,255,255,.65); font-size: 12px; }
 .nav-btn { background: rgba(255,255,255,.15); color: #fff; border: 1.5px solid rgba(255,255,255,.3); border-radius: 8px; padding: 6px 14px; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
 .nav-btn:hover { background: rgba(255,255,255,.25); }
 .nav-btn.active { background: rgba(255,255,255,.3); border-color: rgba(255,255,255,.6); }
+html[data-mode="AMIR"] [data-mode-only="EILAM"], html[data-mode="EILAM"] [data-mode-only="AMIR"] { display: none !important; }
 
 /* ── Summary bar ── */
 .summary-bar { background: #fff; border-bottom: 1px solid var(--border); padding: 0 32px; display: flex; gap: 0; }
@@ -147,6 +148,7 @@ main { padding: 24px 32px; max-width: 1400px; margin: 0 auto; }
       </div>
       <a class="nav-btn" href="index.html">📋 Projects</a>
       <a class="nav-btn active" href="team.html">👥 Team</a>
+      <a class="nav-btn" href="quotes.html" data-mode-only="EILAM">🧾 Quotes</a>
     </div>
   </header>
   <div class="summary-bar" id="summary-bar"></div>

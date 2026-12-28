@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Image Analysis — Quotes</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// View mode is applied before first paint so mode-scoped CSS never flashes.
+(function(){var m='AMIR';try{m=localStorage.getItem('ia-view-mode')||m;}catch(e){}if(m!=='AMIR'&&m!=='EILAM')m='AMIR';document.documentElement.dataset.mode=m;})();
+</script>
+<style>
+:root {
+  --bg: #f0f2f8; --card: #fff; --border: #e0e4f0; --text: #111827; --muted: #6b7280;
+  --accent: #4f46e5; --green: #16a34a; --green-light: #dcfce7; --red: #dc2626;
+  --red-light: #fee2e2; --amber: #d97706; --amber-light: #fef3c7;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+html[data-mode="AMIR"] [data-mode-only="EILAM"], html[data-mode="EILAM"] [data-mode-only="AMIR"] { display: none !important; }
+
+#loading-state { text-align: center; padding: 80px 32px; color: var(--muted); font-size: 16px; }
+#loading-state .spinner { width: 36px; height: 36px; border: 3px solid #e0e4f0; border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 16px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+header { background: var(--accent); padding: 0 32px; display: flex; align-items: center; gap: 16px; height: 56px; position: sticky; top: 0; z-index: 200; }
+header h1 { font-size: 17px; font-weight: 700; color: #fff; }
+.version-pill { background: rgba(255,255,255,.2); color: #fff; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 99px; letter-spacing: .05em; }
+header .date { color: rgba(255,255,255,.65); font-size: 12px; }
+.nav-btn { background: rgba(255,255,255,.15); color: #fff; border: 1.5px solid rgba(255,255,255,.3); border-radius: 8px; padding: 6px 14px; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.nav-btn:hover { background: rgba(255,255,255,.25); }
+.nav-btn.active { background: rgba(255,255,255,.3); border-color: rgba(255,255,255,.6); }
+.mode-toggle { display: inline-flex; background: rgba(255,255,255,.15); border: 1.5px solid rgba(255,255,255,.35); border-radius: 99px; padding: 2px; }
+.mode-toggle button { background: transparent; border: 0; color: rgba(255,255,255,.8); font: 700 11px/1 'Segoe UI', system-ui, sans-serif; letter-spacing: .06em; padding: 6px 12px; border-radius: 99px; cursor: pointer; }
+.mode-toggle button:hover { color: #fff; }
+.mode-toggle button[aria-pressed="true"] { background: #fff; color: var(--accent); }
+.mode-toggle button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+main { padding: 20px 32px 48px; max-width: 1600px; }
+.amir-note { margin: 60px auto; max-width: 460px; text-align: center; background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 28px; }
+.amir-note p { color: var(--muted); margin: 8px 0 16px; }
+
+/* Summary tiles (follow the current filters) */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.tile { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.tile .t-lbl { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.tile .t-val { font-size: 20px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.tile .t-sub { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Filters */
+.filters { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px; }
+.f-row { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
+.f-row label { display: flex; flex-direction: column; gap: 3px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.f-row input, .f-row select { border: 1.5px solid var(--border); border-radius: 7px; padding: 6px 8px; font-size: 13px; font-family: inherit; background: #fafbfc; color: var(--text); }
+.f-row input:focus, .f-row select:focus { outline: none; border-color: var(--accent); background: #fff; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-toggle { border: 1.5px solid var(--border); background: #fff; border-radius: 99px; padding: 4px 11px; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.chip-toggle[aria-pressed="true"] { border-color: var(--accent); background: #eef0ff; color: var(--accent); }
+.btn { border: 1.5px solid var(--border); border-radius: 7px; padding: 6px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer; background: #fafbfc; color: var(--text); white-space: nowrap; font-family: inherit; }
+.btn:hover { background: #fff; border-color: var(--accent); }
+.f-note { font-size: 12px; color: var(--amber); }
+
+/* Tables */
+.sec { display: flex; align-items: center; gap: 10px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 18px 0 8px; }
+.sec::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+details > summary { list-style: none; cursor: pointer; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary .sec::before { content: '▸'; font-size: 11px; }
+details[open] > summary .sec::before { content: '▾'; }
+.tbl-wrap { background: #fff; border: 1px solid var(--border); border-radius: 12px; overflow-x: auto; }
+table.q { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.q th { text-align: left; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 9px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; background: #fafbff; }
+table.q td { padding: 8px 8px; border-bottom: 1px solid #f3f4f6; vertical-align: middle; }
+table.q td .sm { display: block; font-size: 11px; color: var(--muted); }
+table.q tr:last-child td { border-bottom: none; }
+table.q td.num, table.q th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.q td.d { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+table.q td.proj { font-weight: 600; min-width: 160px; }
+table.q td.proj .arch { font-weight: 400; font-size: 11px; color: var(--muted); }
+table.q tfoot td { font-weight: 700; background: #fafbff; border-top: 1px solid var(--border); }
+table.q tr.sub td { background: #fafbfc; }
+table.q tr.cancelled td:not(.acts) { color: var(--muted); }
+.empty { padding: 14px; color: var(--muted); font-style: italic; font-size: 13px; }
+.b-chip { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 99px; white-space: nowrap; }
+.b-chip.sent { background: #e0e7ff; color: #3730a3; }
+.b-chip.approved { background: #fef3c7; color: #92400e; }
+.b-chip.paid { background: #dcfce7; color: #166534; }
+.b-chip.verified { background: #166534; color: #fff; }
+.b-chip.cancelled { background: #f3f4f6; color: #6b7280; }
+.b-chip.internal { background: #ede9fe; color: #5b21b6; }
+.acts { white-space: nowrap; text-align: right; }
+.acts .btn { padding: 3px 9px; font-size: 11.5px; }
+.more { border: none; background: none; color: var(--muted); font-size: 16px; line-height: 1; padding: 2px 6px; border-radius: 5px; cursor: pointer; }
+.more:hover { background: #eef0f6; color: var(--text); }
+.sub-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; justify-content: flex-end; }
+.sub-row label { display: flex; flex-direction: column; gap: 3px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); text-align: left; }
+.sub-row input, .sub-row select { border: 1.5px solid var(--border); border-radius: 7px; padding: 5px 8px; font-size: 12.5px; font-family: inherit; background: #fff; }
+.sub-row .danger:hover { border-color: var(--red); color: var(--red); }
+</style>
+</head>
+<body>
+
+<div id="loading-state">
+  <div class="spinner"></div>
+  Loading quotes…
+</div>
+
+<div id="app" style="display:none;">
+  <header>
+    <svg width="22" height="22" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+    <h1>Image Analysis — Quotes</h1>
+    <span class="version-pill">v2</span>
+    <span class="date" id="today-lbl"></span>
+    <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
+      <div class="mode-toggle" role="group" aria-label="View mode">
+        <button type="button" data-mode-btn="AMIR" onclick="setViewMode('AMIR')">AMIR</button>
+        <button type="button" data-mode-btn="EILAM" onclick="setViewMode('EILAM')">EILAM</button>
+      </div>
+      <a class="nav-btn" href="index.html">📋 Projects</a>
+      <a class="nav-btn" href="team.html">👥 Team</a>
+      <a class="nav-btn active" href="quotes.html" data-mode-only="EILAM">🧾 Quotes</a>
+    </div>
+  </header>
+
+  <div class="amir-note" data-mode-only="AMIR">
+    <b>The Quotes board is part of EILAM mode.</b>
+    <p>Switch to EILAM to see quotes, approvals and payments.</p>
+    <button class="btn" onclick="setViewMode('EILAM')">Switch to EILAM</button>
+  </div>
+
+  <main data-mode-only="EILAM">
+    <div class="tiles" id="tiles"></div>
+
+    <div class="filters">
+      <div class="f-row">
+        <label>Status<div class="chips" id="f-status"></div></label>
+      </div>
+      <div class="f-row">
+        <label>Date by
+          <select id="f-datefield" onchange="setFilter('dateField', this.value)">
+            <option value="sent_at">Sent</option><option value="approved_at">Approved</option><option value="paid_at">Paid</option>
+            <option value="verified_at">Verified</option><option value="cancelled_at">Cancelled</option>
+          </select></label>
+        <label>Period
+          <select id="f-preset" onchange="applyPreset(this.value)">
+            <option value="">Custom</option><option value="all">All time</option>
+            <option value="this-month">This month</option><option value="last-month">Last month</option>
+            <option value="this-quarter">This quarter</option><option value="last-quarter">Last quarter</option>
+            <option value="this-year">This year</option><option value="last-year">Last year</option>
+          </select></label>
+        <label>From<input type="text" id="f-from" placeholder="DD/MM/YYYY" maxlength="10" style="width:106px;" oninput="autoFmtDate(this)" onchange="setRange()"/></label>
+        <label>To<input type="text" id="f-to" placeholder="DD/MM/YYYY" maxlength="10" style="width:106px;" oninput="autoFmtDate(this)" onchange="setRange()"/></label>
+        <label title="Show each quote's status as it was on this date">Status as of<input type="text" id="f-asof" placeholder="Today" maxlength="10" style="width:106px;" oninput="autoFmtDate(this)" onchange="setAsOf()"/></label>
+      </div>
+      <div class="f-row">
+        <label>PI / LAB / Dept. / Company<select id="f-lab" onchange="setFilter('lab', this.value)"></select></label>
+        <label>Client Type<select id="f-ctype" onchange="setFilter('clientType', this.value)"></select></label>
+        <label>Paid via<select id="f-channel" onchange="setFilter('channel', this.value)"></select></label>
+        <label>Search<input type="text" id="f-search" placeholder="Project, client, quote #" style="width:200px;" oninput="setFilter('search', this.value)"/></label>
+        <span style="margin-left:auto;display:flex;gap:8px;">
+          <button class="btn" onclick="resetFilters()">Reset filters</button>
+          <button class="btn" onclick="exportCSV()">Export CSV</button>
+        </span>
+      </div>
+      <div class="f-note" id="f-note"></div>
+    </div>
+
+    <div class="sec">Active</div>
+    <div class="tbl-wrap" id="t-active"></div>
+    <details id="d-done"><summary><div class="sec" id="s-done">Completed</div></summary><div class="tbl-wrap" id="t-done"></div></details>
+    <details id="d-cancel"><summary><div class="sec" id="s-cancel">Cancelled</div></summary><div class="tbl-wrap" id="t-cancel"></div></details>
+  </main>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://yyaqudqtykzyurzpamgr.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_A0Plsj0wLNewDlKdw6n9QQ_TnhgPAPu';
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+
+const PAID_CHANNELS = ['E-Log', 'Y-Log'];   // keep in sync with index.html
+const QUOTE_BUCKET = 'quotes';
+const STATUSES = ['Quote sent', 'Approved', 'Paid', 'Verified', 'Cancelled', 'Internal'];
+const STATUS_CHIP = { 'Quote sent': 'sent', 'Approved': 'approved', 'Paid': 'paid', 'Verified': 'verified', 'Cancelled': 'cancelled', 'Internal': 'internal' };
+const NEXT_STEP = { 'Quote sent': ['approve', 'Mark approved'], 'Approved': ['pay', 'Mark paid'], 'Paid': ['verify', 'Mark verified'] };
+const DEFAULT_FILTERS = { statuses: ['Quote sent', 'Approved', 'Paid', 'Verified', 'Cancelled'], dateField: 'sent_at', preset: 'all', from: '', to: '', asOf: '', lab: '', clientType: '', channel: '', search: '' };
+
+let projects = [], packages = [];
+let F = loadFilters();
+let ui = { menu: null, action: null };   // open ⋯ menu / step form (package id)
+
+// ── Helpers ──
+function escHTML(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function fmtDate(iso) { if (!iso) return '—'; const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; }
+function toISO(ddmmyyyy) { const p = String(ddmmyyyy || '').split('/'); if (p.length !== 3 || p[2].length !== 4) return null; return `${p[2]}-${p[1].padStart(2, '0')}-${p[0].padStart(2, '0')}`; }
+function isoOf(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function localISODate() { return isoOf(new Date()); }
+function autoFmtDate(input) { let v = input.value.replace(/\D/g, ''); if (v.length > 2) v = v.slice(0, 2) + '/' + v.slice(2); if (v.length > 5) v = v.slice(0, 5) + '/' + v.slice(5); input.value = v.slice(0, 10); }
+function fmtHrs(h) { return String(+Number(h || 0).toFixed(1)); }
+function fmtILS(n) { return '₪' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
+
+function loadFilters() {
+  try { return { ...DEFAULT_FILTERS, ...JSON.parse(localStorage.getItem('ia-quotes-filters') || '{}') }; } catch (e) { return { ...DEFAULT_FILTERS }; }
+}
+function saveFilters() { try { localStorage.setItem('ia-quotes-filters', JSON.stringify(F)); } catch (e) {} }
+
+// Status of a block now, or as it was on `asOf` (ISO). Returns null if the block did not exist yet.
+function statusOf(k, asOf) {
+  const on = d => d && (!asOf || d <= asOf);
+  if (k.kind === 'Internal') return on((k.created_at || '').slice(0, 10)) ? 'Internal' : null;
+  if (on(k.cancelled_at)) return 'Cancelled';
+  if (on(k.verified_at)) return 'Verified';
+  if (on(k.paid_at)) return 'Paid';
+  if (on(k.approved_at)) return 'Approved';
+  if (on(k.sent_at || (k.created_at || '').slice(0, 10))) return 'Quote sent';
+  return null;
+}
+
+// ── Data ──
+async function loadData() {
+  const [{ data: projs, error: pe }, { data: pkgs, error: ke }] = await Promise.all([
+    db.from('projects').select('id,name,team,pi,client_type,archived'),
+    db.from('hour_packages').select('*').neq('kind', 'Legacy')
+  ]);
+  if (pe) throw pe; if (ke) throw ke;
+  projects = projs || [];
+  const byId = Object.fromEntries(projects.map(p => [p.id, p]));
+  packages = (pkgs || []).map(k => ({ ...k, project: byId[k.project_id] || {} }));
+}
+
+// ── Filtering ──
+function filtered() {
+  const asOf = F.asOf ? toISO(F.asOf) : null;
+  const from = F.from ? toISO(F.from) : null, to = F.to ? toISO(F.to) : null;
+  const q = F.search.trim().toLowerCase();
+  return packages.map(k => ({ ...k, status: statusOf(k, asOf) })).filter(k => {
+    if (!k.status || !F.statuses.includes(k.status)) return false;
+    if (from || to) {
+      const d = k[F.dateField];
+      if (!d || (from && d < from) || (to && d > to)) return false;
+    }
+    if (F.lab && (k.project.pi || '') !== F.lab) return false;
+    if (F.clientType && (k.project.client_type || '') !== F.clientType) return false;
+    if (F.channel && (k.paid_channel || '') !== F.channel) return false;
+    if (q && ![k.project.name, k.project.team, k.project.pi, k.quote_no].some(v => String(v || '').toLowerCase().includes(q))) return false;
+    return true;
+  }).sort((a, b) => (b.sent_at || b.created_at || '').localeCompare(a.sent_at || a.created_at || ''));
+}
+function setFilter(key, val) { F[key] = val; saveFilters(); render(); }
+function toggleStatus(s) {
+  F.statuses = F.statuses.includes(s) ? F.statuses.filter(x => x !== s) : [...F.statuses, s];
+  saveFilters(); render();
+}
+function setRange() {
+  F.from = document.getElementById('f-from').value.trim();
+  F.to = document.getElementById('f-to').value.trim();
+  F.preset = '';
+  saveFilters(); render();
+}
+function setAsOf() { F.asOf = document.getElementById('f-asof').value.trim(); ui = { menu: null, action: null }; saveFilters(); render(); }
+function applyPreset(v) {
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth(), qStart = Math.floor(m / 3) * 3;
+  const range = {
+    'all': [null, null],
+    'this-month': [new Date(y, m, 1), new Date(y, m + 1, 0)],
+    'last-month': [new Date(y, m - 1, 1), new Date(y, m, 0)],
+    'this-quarter': [new Date(y, qStart, 1), new Date(y, qStart + 3, 0)],
+    'last-quarter': [new Date(y, qStart - 3, 1), new Date(y, qStart, 0)],
+    'this-year': [new Date(y, 0, 1), new Date(y, 11, 31)],
+    'last-year': [new Date(y - 1, 0, 1), new Date(y - 1, 11, 31)],
+  }[v];
+  F.preset = v;
+  if (range) { F.from = range[0] ? fmtDate(isoOf(range[0])) : ''; F.to = range[1] ? fmtDate(isoOf(range[1])) : ''; }
+  saveFilters(); render();
+}
+function resetFilters() { F = { ...DEFAULT_FILTERS }; ui = { menu: null, action: null }; saveFilters(); render(); }
+
+// ── Render ──
+function fillSelect(id, values, current, allLabel) {
+  const sel = document.getElementById(id);
+  sel.innerHTML = `<option value="">${allLabel}</option>` + values.map(v => `<option value="${escHTML(v)}">${escHTML(v)}</option>`).join('');
+  sel.value = values.includes(current) ? current : '';
+}
+function renderFilters() {
+  document.getElementById('f-status').innerHTML = STATUSES.map(s =>
+    `<button type="button" class="chip-toggle" aria-pressed="${F.statuses.includes(s)}" onclick="toggleStatus('${s}')">${s}</button>`).join('');
+  document.getElementById('f-datefield').value = F.dateField;
+  document.getElementById('f-preset').value = F.preset || '';
+  document.getElementById('f-from').value = F.from;
+  document.getElementById('f-to').value = F.to;
+  document.getElementById('f-asof').value = F.asOf;
+  document.getElementById('f-search').value = F.search;
+  const uniq = f => [...new Set(packages.map(k => f(k)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  fillSelect('f-lab', uniq(k => k.project.pi), F.lab, 'All');
+  fillSelect('f-ctype', uniq(k => k.project.client_type), F.clientType, 'All');
+  fillSelect('f-channel', PAID_CHANNELS, F.channel, 'Any');
+  const notes = [];
+  if (F.asOf && toISO(F.asOf)) notes.push(`Statuses are shown as of ${F.asOf}; step buttons are hidden.`);
+  if ((F.from && !toISO(F.from)) || (F.to && !toISO(F.to)) || (F.asOf && !toISO(F.asOf))) notes.push('Dates must be DD/MM/YYYY.');
+  document.getElementById('f-note').textContent = notes.join(' ');
+}
+function sum(list, f) { return list.reduce((s, k) => s + Number(f(k) || 0), 0); }
+function renderTiles(list) {
+  const t = (label, items, cls) => `<div class="tile"><div class="t-lbl">${label}</div><div class="t-val"${cls ? ` style="color:${cls}"` : ''}>${items.length}</div>
+    <div class="t-sub">${fmtHrs(sum(items, k => k.hours))}h${sum(items, k => k.amount_ils) ? ` · ${fmtILS(sum(items, k => k.amount_ils))}` : ''}</div></div>`;
+  const by = s => list.filter(k => k.status === s);
+  document.getElementById('tiles').innerHTML =
+    t('Awaiting approval', by('Quote sent'), '#3730a3') + t('Approved · not paid', by('Approved'), '#b45309') +
+    t('Paid · not verified', by('Paid'), '#166534') + t('Verified', by('Verified')) +
+    t('Total shown', list.filter(k => k.status !== 'Cancelled'));
+}
+function rowHTML(k) {
+  const p = k.project, live = !F.asOf;
+  const next = live && NEXT_STEP[k.status];
+  const cols = 13;
+  let sub = '';
+  if (live && ui.action && ui.action.id === k.id) {
+    const step = ui.action.step;
+    sub = `<tr class="sub"><td colspan="${cols}"><div class="sub-row">
+      <label>${{ approve: 'Approved on', pay: 'Paid on', verify: 'Verified on', cancel: 'Cancelled on' }[step]}<input type="text" id="s-date" value="${fmtDate(localISODate())}" maxlength="10" oninput="autoFmtDate(this)" style="width:100px;"/></label>
+      ${step === 'pay' ? `<label>Channel<select id="s-ch">${PAID_CHANNELS.map(c => `<option>${c}</option>`).join('')}</select></label>` : ''}
+      <button class="btn" onclick="confirmStep('${k.id}')">Confirm</button><button class="btn" onclick="closeUI()">Cancel</button>
+    </div></td></tr>`;
+  } else if (live && ui.menu === k.id) {
+    const canUndo = k.kind === 'Quote' && (k.cancelled_at || k.verified_at || k.paid_at || k.approved_at);
+    sub = `<tr class="sub"><td colspan="${cols}"><div class="sub-row">
+      ${canUndo ? `<button class="btn" onclick="undoStep('${k.id}')">Undo last step</button>` : ''}
+      ${k.kind === 'Quote' && !k.cancelled_at ? `<button class="btn danger" onclick="openUI('action','${k.id}','cancel')">Cancel quote</button>` : ''}
+      <button class="btn" onclick="closeUI()">Close</button>
+    </div></td></tr>`;
+  }
+  return `<tr class="${k.status === 'Cancelled' ? 'cancelled' : ''}">
+    <td><span class="b-chip ${STATUS_CHIP[k.status]}">${k.status}${k.status === 'Verified' ? ' ✓' : ''}</span></td>
+    <td class="proj">${escHTML(p.name || '—')}${p.archived ? ' <span class="arch">(archived)</span>' : ''}</td>
+    <td>${escHTML(p.team || '')}${p.pi ? `<span class="sm">${escHTML(p.pi)}</span>` : ''}</td><td>${escHTML(p.client_type || '')}</td>
+    <td>${escHTML(k.quote_no || '')}</td>
+    <td class="num">${fmtHrs(k.hours)}h</td><td class="num">${k.amount_ils != null ? fmtILS(k.amount_ils) : ''}</td>
+    <td class="d">${k.sent_at ? fmtDate(k.sent_at) : ''}</td><td class="d">${k.approved_at ? fmtDate(k.approved_at) : ''}</td>
+    <td class="d">${k.paid_at ? fmtDate(k.paid_at) + (k.paid_channel ? `<span class="sm">${escHTML(k.paid_channel)}</span>` : '') : ''}</td>
+    <td class="d">${k.verified_at ? fmtDate(k.verified_at) : ''}</td>
+    <td>${k.quote_file_path ? `<button class="more" title="Open ${escHTML(k.quote_file_name || 'quote file')}" aria-label="Open quote file" onclick="openFile('${k.id}')">📎</button>` : ''}</td>
+    <td class="acts">${next ? `<button class="btn" onclick="openUI('action','${k.id}','${next[0]}')">${next[1]}</button>` : ''}
+      ${live && k.kind === 'Quote' ? `<button class="more" title="More actions" aria-label="More actions" onclick="openUI('menu','${k.id}')">⋯</button>` : ''}</td>
+  </tr>${sub}`;
+}
+function tableHTML(list) {
+  if (!list.length) return '<div class="empty">Nothing matches the current filters.</div>';
+  return `<table class="q"><thead><tr><th>Status</th><th>Project</th><th>Client Name · PI / LAB</th><th>Client Type</th><th>Quote #</th>
+    <th class="num">Hours</th><th class="num">Amount</th><th>Sent</th><th>Approved</th><th>Paid</th><th>Verified</th><th>File</th><th></th></tr></thead>
+    <tbody>${list.map(rowHTML).join('')}</tbody>
+    <tfoot><tr><td colspan="5">${list.length} item${list.length === 1 ? '' : 's'}</td><td class="num">${fmtHrs(sum(list, k => k.hours))}h</td>
+      <td class="num">${fmtILS(sum(list, k => k.amount_ils))}</td><td colspan="6"></td></tr></tfoot></table>`;
+}
+function render() {
+  renderFilters();
+  const list = filtered();
+  renderTiles(list);
+  const active = list.filter(k => ['Quote sent', 'Approved', 'Paid'].includes(k.status));
+  const done = list.filter(k => ['Verified', 'Internal'].includes(k.status));
+  const cancelled = list.filter(k => k.status === 'Cancelled');
+  document.getElementById('t-active').innerHTML = tableHTML(active);
+  document.getElementById('t-done').innerHTML = tableHTML(done);
+  document.getElementById('t-cancel').innerHTML = tableHTML(cancelled);
+  document.getElementById('s-done').textContent = `Completed (${done.length})`;
+  document.getElementById('s-cancel').textContent = `Cancelled (${cancelled.length})`;
+}
+
+// ── Step actions (same rules as the Budget panel on the Projects page) ──
+function openUI(what, id, step) {
+  const same = what === 'menu' ? ui.menu === id : (ui.action && ui.action.id === id && ui.action.step === step);
+  ui = { menu: null, action: null };
+  if (!same) { if (what === 'menu') ui.menu = id; else ui.action = { id, step }; }
+  render();
+  if (ui.action) document.getElementById('s-date')?.focus();
+}
+function closeUI() { ui = { menu: null, action: null }; render(); }
+async function write(promise) {
+  const { error } = await promise;
+  if (error) { alert('Error saving: ' + error.message); return; }
+  ui = { menu: null, action: null };
+  await loadData(); render();
+}
+async function confirmStep(id) {
+  const d = toISO(document.getElementById('s-date').value.trim());
+  if (!d) { alert('Enter a date as DD/MM/YYYY.'); return; }
+  const k = packages.find(x => x.id === id), step = ui.action?.step;
+  const upd = step === 'approve' ? { approved_at: d }
+    : step === 'pay' ? { paid_at: d, paid_channel: document.getElementById('s-ch').value, ...(k && !k.approved_at ? { approved_at: d } : {}) }
+    : step === 'verify' ? { verified_at: d } : { cancelled_at: d };
+  await write(db.from('hour_packages').update(upd).eq('id', id));
+}
+async function undoStep(id) {
+  const k = packages.find(x => x.id === id); if (!k) return;
+  const upd = k.cancelled_at ? { cancelled_at: null } : k.verified_at ? { verified_at: null }
+    : k.paid_at ? { paid_at: null, paid_channel: null } : { approved_at: null };
+  await write(db.from('hour_packages').update(upd).eq('id', id));
+}
+async function openFile(id) {
+  const k = packages.find(x => x.id === id); if (!k?.quote_file_path) return;
+  const w = window.open('', '_blank');
+  const { data, error } = await db.storage.from(QUOTE_BUCKET).createSignedUrl(k.quote_file_path, 600);
+  if (error || !data) { if (w) w.close(); alert('Could not open the file: ' + (error?.message || 'unknown error')); return; }
+  if (w) w.location.href = data.signedUrl; else window.location.href = data.signedUrl;
+}
+
+// ── CSV export of everything that matches the filters ──
+function exportCSV() {
+  const list = filtered();
+  const head = ['Status', 'Project', 'Client Name', 'PI / LAB / Dept. / Company', 'Client Type', 'Quote #', 'Hours', 'Amount (ILS)',
+    'Sent', 'Approved', 'Paid', 'Paid via', 'Verified', 'Cancelled', 'Note', 'File'];
+  const d = iso => iso ? fmtDate(iso) : '';
+  const rows = list.map(k => [k.status, k.project.name, k.project.team, k.project.pi, k.project.client_type, k.quote_no, k.hours, k.amount_ils,
+    d(k.sent_at), d(k.approved_at), d(k.paid_at), k.paid_channel, d(k.verified_at), d(k.cancelled_at), k.note, k.quote_file_name]);
+  const cell = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const csv = '\ufeff' + [head, ...rows].map(r => r.map(cell).join(',')).join('\r\n');  // BOM so Excel reads UTF-8
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `quotes_${localISODate()}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ── Init ──
+async function init() {
+  try {
+    await loadData();
+    document.getElementById('today-lbl').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+    document.getElementById('loading-state').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    render();
+  } catch (e) {
+    document.getElementById('loading-state').innerHTML = `<div style="color:var(--red);font-weight:600;">Could not load data</div><div style="font-size:13px;margin-top:6px;">${escHTML(e.message || e)}</div>`;
+  }
+}
+
+// ── View mode (AMIR / EILAM), shared with the other pages through localStorage ──
+const VIEW_MODES = ['AMIR', 'EILAM'];
+let viewMode = document.documentElement.dataset.mode || 'AMIR';
+function syncModeButtons() {
+  document.querySelectorAll('[data-mode-btn]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.modeBtn === viewMode)));
+}
+function setViewMode(m) {
+  if (!VIEW_MODES.includes(m) || m === viewMode) return;
+  viewMode = m;
+  document.documentElement.dataset.mode = m;
+  try { localStorage.setItem('ia-view-mode', m); } catch (e) {}
+  syncModeButtons();
+  if (document.getElementById('app').style.display !== 'none') render();
+}
+syncModeButtons();
+
+init();
+</script>
+</body>
+</html>
