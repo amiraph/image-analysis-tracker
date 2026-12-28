@@ -341,14 +341,14 @@ function render() {
   document.getElementById('f-note').textContent = noAmount ? `${noAmount} counted quote${noAmount === 1 ? ' has' : 's have'} no ₪ amount and add${noAmount === 1 ? 's' : ''} ₪0 to income.` : '';
 
   const typeDim = { key: 'type', title: 'Hours type', keyOf: l => l.type, order: LOG_TYPES };
-  document.getElementById('dists').innerHTML = `
-    <div class="sec">Hours type</div>
-    <div class="dist-grid solo-hours">${distCardHTML('hours', typeDim, distribute(hrs, typeDim.keyOf, l => l.hours, LOG_TYPES), hrsTotal)}</div>` + DIMENSIONS.map(dim => `
+  document.getElementById('dists').innerHTML = DIMENSIONS.map(dim => `
     <div class="sec">${escHTML(dim.title)}</div>
     <div class="dist-grid">
       ${distCardHTML('income', dim, distribute(inc, dim.keyOf, k => k.amount_ils, dim.order), incTotal)}
       ${distCardHTML('hours', dim, distribute(hrs, dim.keyOf, l => l.hours, dim.order), hrsTotal)}
-    </div>`).join('');
+    </div>`).join('') + `
+    <div class="sec">Hours type</div>
+    <div class="dist-grid solo-hours">${distCardHTML('hours', typeDim, distribute(hrs, typeDim.keyOf, l => l.hours, LOG_TYPES), hrsTotal)}</div>`;
 }
 
 // ── CSV: every distribution, both measures, under the current filters ──
