@@ -66,6 +66,17 @@ main { padding: 20px 32px; max-width: 1400px; margin: 0 auto; display: flex; fle
 
 /* ── Badges ── */
 .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+/* First card row: client · PI on the left, status pinned top-right (text wraps before it, never under it) */
+.cs-top { display: flex; align-items: flex-start; gap: 10px; }
+.cs-top > :first-child { flex: 1 1 auto; min-width: 0; }
+.status-btn { flex: none; border: none; cursor: pointer; font-family: inherit; line-height: 1.5; }
+.status-btn::after { content: '▾'; font-size: 9px; opacity: .55; }
+.status-btn:hover { box-shadow: inset 0 0 0 1.5px currentColor; }
+.status-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.status-menu { position: fixed; z-index: 350; background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px rgba(17,24,39,.15); padding: 4px; min-width: 160px; }
+.status-menu button { display: flex; align-items: center; gap: 8px; width: 100%; border: none; background: none; padding: 6px 8px; border-radius: 6px; font-size: 12.5px; font-family: inherit; cursor: pointer; text-align: left; color: var(--text); }
+.status-menu button:hover, .status-menu button:focus-visible { background: #f3f4f8; outline: none; }
+.status-menu .tick { width: 12px; color: var(--accent); font-weight: 700; }
 .b-done    { background: #dcfce7; color: #166534; }
 .b-inprog  { background: #fef3c7; color: #92400e; }
 .b-todo    { background: #e2e8f0; color: #475569; }
@@ -832,11 +843,7 @@ function buildCardElement(p) {
       daysLeftClass = daysLeft < 0 ? 'red' : daysLeft < 14 ? 'amber' : '';
     }
 
-    let statusBadge = p.status==='Done'        ? `<span class="badge b-done">Done</span>`
-      : p.status==='In Development' ? `<span class="badge b-inprog">In Development</span>`
-      : p.status==='Running'    ? `<span class="badge b-running">Running</span>`
-      : p.status==='Waiting'     ? `<span class="badge b-waiting">Waiting</span>`
-      : `<span class="badge b-todo">To Do</span>`;
+    const statusBadge = statusBadgeHTML(p);
 
     // Note: pace==='waiting' is intentionally not rendered here — the status
     // badge above already shows "Waiting" for that case, so a second pace
@@ -881,11 +888,14 @@ function buildCardElement(p) {
     card.innerHTML = `
       ${ownerBandHTML(p)}
       <div class="card-summary" onclick="toggleExpand('${p.id}')">
-        <div class="cs-sub">${[p.team, p.pi].filter(Boolean).join(' · ') || '—'}</div>
+        <div class="cs-top">
+          <div class="cs-sub">${[p.team, p.pi].filter(Boolean).join(' · ') || '—'}</div>
+          ${statusBadge}
+        </div>
         <div class="cs-header">
           <span class="cs-chevron">▸</span>
           <span class="cs-name">${p.name}</span>
-          ${statusBadge}${paceBadge}${archivedBadge}
+          ${paceBadge}${archivedBadge}
         </div>
         ${p.remarks ? `<div class="cs-remarks">${p.remarks}</div>` : ''}
         ${overBudgetRow ? `<div class="cs-over-row">${overBudgetRow}</div>` : ''}
@@ -981,6 +991,49 @@ function buildCardElement(p) {
     return card;
 }
 
+// ── Status badge + quick status menu (both modes) ──
+const STATUS_CLASS = { 'To Do': 'b-todo', 'In Development': 'b-inprog', 'Running': 'b-running', 'Waiting': 'b-waiting', 'Done': 'b-done' };
+function statusBadgeHTML(p) {
+  const s = STATUS_CLASS[p.status] ? p.status : 'To Do';
+  // stopPropagation: in AMIR a click on the card expands it; a click on the status must not
+  return `<button type="button" class="badge ${STATUS_CLASS[s]} status-btn" title="Change status" aria-haspopup="menu"
+    onclick="event.stopPropagation();openStatusMenu(this,'${p.id}')">${s}</button>`;
+}
+function closeStatusMenu() { document.getElementById('status-menu')?.remove(); }
+function openStatusMenu(btn, id) {
+  const wasOpenFor = document.getElementById('status-menu')?.dataset.pid;
+  closeStatusMenu();
+  if (wasOpenFor === id) return;  // second click on the same badge closes the menu
+  const p = projects.find(x => x.id === id);
+  const menu = document.createElement('div');
+  menu.id = 'status-menu'; menu.className = 'status-menu'; menu.dataset.pid = id; menu.setAttribute('role', 'menu');
+  menu.innerHTML = Object.keys(STATUS_ORDER).map(s =>
+    `<button type="button" role="menuitem" onclick="event.stopPropagation();setProjectStatus('${id}','${s}')"><span class="tick">${p?.status === s ? '✓' : ''}</span><span class="badge ${STATUS_CLASS[s]}">${s}</span></button>`).join('');
+  document.body.appendChild(menu);
+  const r = btn.getBoundingClientRect(), mw = menu.offsetWidth, mh = menu.offsetHeight;
+  menu.style.left = `${Math.max(8, Math.min(r.right - mw, window.innerWidth - mw - 8))}px`;
+  menu.style.top = `${r.bottom + 4 + mh > window.innerHeight ? Math.max(8, r.top - mh - 4) : r.bottom + 4}px`;
+  menu.querySelector('button')?.focus();
+}
+document.addEventListener('click', e => { if (!e.target.closest('#status-menu')) closeStatusMenu(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeStatusMenu(); });
+window.addEventListener('scroll', closeStatusMenu, true);
+async function setProjectStatus(id, s) {
+  closeStatusMenu();
+  const p = projects.find(x => x.id === id);
+  if (!p || p.status === s) return;
+  const old = p.status, today = localISODate();
+  const { error } = await db.from('projects').update({ status: s }).eq('id', id);
+  if (error) { alert('Error saving: ' + error.message); return; }
+  // Waiting periods follow the status, as in the edit form
+  if (s === 'Waiting' && old !== 'Waiting') {
+    await db.from('waiting_periods').insert({ project_id: id, start_date: today });
+  } else if (s !== 'Waiting' && old === 'Waiting') {
+    await db.from('waiting_periods').update({ end_date: today }).eq('project_id', id).is('end_date', null);
+  }
+  await loadData(); render();
+}
+
 // ── Owner band (both modes) ──
 // Pastel band colour + matching dark text, per owner
 const OWNER_COLORS = [['#e0e7ff', '#3730a3'], ['#cffafe', '#155e75'], ['#dcfce7', '#166534'], ['#fef3c7', '#92400e'],
@@ -1012,11 +1065,7 @@ function buildEilamCard(p) {
   const over = lg > bud;
   const unpaid = unpaidApprovedHrs(p);
   // EILAM shows no deadline countdown and no pace (On Track / Behind) badge; AMIR keeps both
-  const statusBadge = p.status==='Done' ? `<span class="badge b-done">Done</span>`
-    : p.status==='In Development' ? `<span class="badge b-inprog">In Development</span>`
-    : p.status==='Running' ? `<span class="badge b-running">Running</span>`
-    : p.status==='Waiting' ? `<span class="badge b-waiting">Waiting</span>`
-    : `<span class="badge b-todo">To Do</span>`;
+  const statusBadge = statusBadgeHTML(p);
   const archivedBadge = p.archived ? `<span class="badge b-archived">🗄 Archived</span>` : '';
 
   const who = [p.team, p.pi].filter(Boolean).map(escHTML).join('<span class="sep"> · </span>');
@@ -1030,10 +1079,13 @@ function buildEilamCard(p) {
     ${ownerBandHTML(p)}
     <div class="e-head">
     <div class="card-summary">
-      <div class="e-who">${who || '&nbsp;'}</div>
+      <div class="cs-top">
+        <div class="e-who">${who || '&nbsp;'}</div>
+        ${statusBadge}
+      </div>
       <div class="cs-header">
         <span class="cs-name">${escHTML(p.name)}</span>
-        ${statusBadge}${archivedBadge}
+        ${archivedBadge}
       </div>
       <div class="cs-remarks">${p.remarks ? escHTML(p.remarks) : '&nbsp;'}</div>
       <div class="cs-progress">
