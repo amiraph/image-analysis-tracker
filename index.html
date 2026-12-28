@@ -229,6 +229,9 @@ main { padding: 20px 32px; max-width: 1400px; margin: 0 auto; display: flex; fle
 .cs-remarks { font-size: 11px; color: var(--text); margin-top: 2px; }
 /* ── EILAM card: collapsed-only card with panels that open below it ── */
 html[data-mode="EILAM"] .cards-grid { align-items: start; }  /* an open panel must not stretch its row neighbours */
+/* Card heads in one grid row get the same height (equalizeEilamRows); buttons stay at the bottom */
+.e-head { display: flex; flex-direction: column; }
+.e-head .card-summary { flex: 1 1 auto; }
 .e-card .card-summary { cursor: default; }
 .e-card .card-summary:hover { background: none; }
 /* Owner (BCF Team Member): vertical band on the card's left edge, colour per owner */
@@ -760,6 +763,7 @@ function render() {
   document.getElementById('archived-sec').style.display   = showArchived ? '' : 'none';
   document.getElementById('archived-cards').style.display = showArchived ? '' : 'none';
   if (showArchived) renderCardsInto('archived-cards', visibleArchived);
+  equalizeEilamRows();
 
   const badge = document.getElementById('archived-count-badge');
   if (badge) badge.textContent = archivedAll.length ? `(${archivedAll.length})` : '';
@@ -1024,13 +1028,14 @@ function buildEilamCard(p) {
   card.id = `card-${p.id}`;
   card.innerHTML = `
     ${ownerBandHTML(p)}
+    <div class="e-head">
     <div class="card-summary">
-      ${who ? `<div class="e-who">${who}</div>` : ''}
+      <div class="e-who">${who || '&nbsp;'}</div>
       <div class="cs-header">
         <span class="cs-name">${escHTML(p.name)}</span>
         ${statusBadge}${archivedBadge}
       </div>
-      ${p.remarks ? `<div class="cs-remarks">${escHTML(p.remarks)}</div>` : ''}
+      <div class="cs-remarks">${p.remarks ? escHTML(p.remarks) : '&nbsp;'}</div>
       <div class="cs-progress">
         <div class="cs-bar-wrap">
           ${eilamBarHTML(lg, bud, unpaid)}
@@ -1044,6 +1049,7 @@ function buildEilamCard(p) {
       <button class="log-toggle-btn${panel==='budget'?' active':''}" onclick="toggleEilamPanel('${p.id}','budget')">Budget</button>
       <button class="edit-btn" onclick="openEditModal('${p.id}')">Edit</button>
       <button class="edit-btn" onclick="setArchived('${p.id}', ${p.archived ? 'false' : 'true'})">${p.archived ? 'Unarchive' : 'Archive'}</button>
+    </div>
     </div>
     ${panel === 'log' ? eilamLogPanelHTML(p) : ''}
     ${panel === 'budget' ? budgetPanelHTML(p) : ''}
@@ -1484,10 +1490,38 @@ async function bankDelete(pid, kid) {
 }
 
 // Rebuild one card in place (keeps scroll position and the rest of the grid untouched)
+// EILAM: make card heads (summary + buttons) in the same grid row equally tall, set by the tallest one
+function equalizeEilamRows() {
+  if (viewMode !== 'EILAM') return;
+  for (const id of ['main-cards', 'archived-cards']) {
+    const heads = [...document.querySelectorAll(`#${id} > .e-card > .e-head`)];
+    heads.forEach(h => { h.style.minHeight = ''; });
+    const rows = new Map();
+    heads.forEach(h => {
+      const top = Math.round(h.parentElement.getBoundingClientRect().top);
+      if (!rows.has(top)) rows.set(top, []);
+      rows.get(top).push(h);
+    });
+    rows.forEach(list => {
+      const max = Math.max(...list.map(h => h.getBoundingClientRect().height));
+      list.forEach(h => { h.style.minHeight = `${max}px`; });
+    });
+  }
+}
+let equalizeQueued = false;
+function queueEqualize() {
+  if (equalizeQueued) return;
+  equalizeQueued = true;
+  requestAnimationFrame(() => { equalizeQueued = false; equalizeEilamRows(); });
+}
+window.addEventListener('resize', queueEqualize);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(queueEqualize);
+
 function refreshCard(id, focusId) {
   const p = projects.find(x => x.id === id);
   const el = document.getElementById(`card-${id}`);
   if (p && el) el.replaceWith(buildCardElement(p));
+  equalizeEilamRows();
   if (focusId) { const f = document.getElementById(focusId); if (f) { f.focus(); if (f.setSelectionRange && f.type === 'text') f.setSelectionRange(f.value.length, f.value.length); } }
 }
 function toggleEilamPanel(id, which) {
