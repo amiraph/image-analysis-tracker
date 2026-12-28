@@ -230,11 +230,16 @@ html[data-mode="EILAM"] .cards-grid { align-items: start; }  /* an open panel mu
 .e-card .card-summary:hover { background: none; }
 .e-who { font-size: 13px; font-weight: 600; color: var(--text); }
 /* Owner (BCF Team Member): vertical band on the card's left edge, colour per owner */
-.project-card { position: relative; padding-left: 22px; }
-.owner-band { position: absolute; left: 0; top: 0; bottom: 0; width: 22px; background: var(--ob, #cbd5e1); color: #fff;
+.project-card { position: relative; padding-left: 16px; }
+.owner-band { position: absolute; left: 0; top: 0; bottom: 0; width: 16px; background: var(--ob, #f1f5f9); color: var(--ot, #334155);
   display: flex; align-items: center; justify-content: center; overflow: hidden; }
-.owner-band span { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 10.5px; font-weight: 700; letter-spacing: .06em;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: calc(100% - 12px); }
+/* Pastel band with dark text; sideways-lr writes bottom-to-top without a rotate transform, which keeps the text crisp */
+.owner-band span { writing-mode: sideways-lr; font-size: 10.5px; font-weight: 600; line-height: 1; letter-spacing: .03em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: calc(100% - 12px);
+  -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+@supports not (writing-mode: sideways-lr) {
+  .owner-band span { writing-mode: vertical-rl; transform: rotate(180deg); }
+}
 .e-who .sep { color: var(--muted); font-weight: 400; }
 .e-hours { font-size: 11px; color: var(--muted); margin-top: 3px; white-space: nowrap; }
 .e-hours .over { color: var(--red); font-weight: 700; margin-left: 6px; }
@@ -971,7 +976,9 @@ function buildCardElement(p) {
 }
 
 // ── Owner band (both modes) ──
-const OWNER_COLORS = ['#4f46e5', '#0891b2', '#059669', '#d97706', '#db2777', '#7c3aed', '#2563eb', '#475569'];
+// Pastel band colour + matching dark text, per owner
+const OWNER_COLORS = [['#e0e7ff', '#3730a3'], ['#cffafe', '#155e75'], ['#dcfce7', '#166534'], ['#fef3c7', '#92400e'],
+                      ['#fce7f3', '#9d174d'], ['#ede9fe', '#5b21b6'], ['#dbeafe', '#1e40af'], ['#e2e8f0', '#334155']];
 function ownerColor(name) {
   // Owners sorted by name take palette colours in order, so different owners never share a colour (up to 8)
   const owners = [...new Set(projects.map(p => (p.team_member || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
@@ -981,7 +988,7 @@ function ownerColor(name) {
 function ownerBandHTML(p) {
   const name = (p.team_member || '').trim();
   return name
-    ? `<div class="owner-band" style="--ob:${ownerColor(name)}" title="Owner: ${escHTML(name)}" aria-label="Owner: ${escHTML(name)}"><span>${escHTML(name)}</span></div>`
+    ? `<div class="owner-band" style="--ob:${ownerColor(name)[0]};--ot:${ownerColor(name)[1]}" title="Owner: ${escHTML(name)}" aria-label="Owner: ${escHTML(name)}"><span>${escHTML(name)}</span></div>`
     : `<div class="owner-band" title="No owner" aria-label="No owner"></div>`;
 }
 
