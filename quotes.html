@@ -145,16 +145,16 @@ table.q tr.cancelled td:not(.acts) { color: var(--muted); }
           <select id="f-preset" onchange="applyPreset(this.value)">
             <option value="">Custom</option><option value="all">All time</option>
             <option value="this-month">This month</option><option value="last-month">Last month</option>
-            <option value="this-quarter">This quarter</option><option value="last-quarter">Last quarter</option>
-            <option value="this-year">This year</option><option value="last-year">Last year</option>
+            <option value="this-year">This year (from 1 Oct)</option><option value="last-year">Last year (from 1 Oct)</option>
           </select></label>
         <label>From<input type="text" id="f-from" placeholder="DD/MM/YYYY" maxlength="10" style="width:106px;" oninput="autoFmtDate(this)" onchange="setRange()"/></label>
         <label>To<input type="text" id="f-to" placeholder="DD/MM/YYYY" maxlength="10" style="width:106px;" oninput="autoFmtDate(this)" onchange="setRange()"/></label>
-        <label title="Show each quote's status as it was on this date">Status as of<input type="text" id="f-asof" placeholder="Today" maxlength="10" style="width:106px;" oninput="autoFmtDate(this)" onchange="setAsOf()"/></label>
+        <label title="Snapshot: show each quote's status as it was on this date (empty = today)">Status on date<input type="text" id="f-asof" placeholder="Today" maxlength="10" style="width:106px;" oninput="autoFmtDate(this)" onchange="setAsOf()"/></label>
       </div>
       <div class="f-row">
         <label>PI / LAB / Dept. / Company<select id="f-lab" onchange="setFilter('lab', this.value)"></select></label>
-        <label>Client Type<select id="f-ctype" onchange="setFilter('clientType', this.value)"></select></label>
+        <label>Client Name<select id="f-client" onchange="setFilter('client', this.value)"></select></label>
+        <label>Owner<select id="f-owner" onchange="setFilter('owner', this.value)"></select></label>
         <label>Paid via<select id="f-channel" onchange="setFilter('channel', this.value)"></select></label>
         <label>Search<input type="text" id="f-search" placeholder="Project, client, quote #" style="width:200px;" oninput="setFilter('search', this.value)"/></label>
         <span style="margin-left:auto;display:flex;gap:8px;">
@@ -183,7 +183,7 @@ const QUOTE_BUCKET = 'quotes';
 const STATUSES = ['Quote sent', 'Approved', 'Paid', 'Verified', 'Cancelled', 'Internal'];
 const STATUS_CHIP = { 'Quote sent': 'sent', 'Approved': 'approved', 'Paid': 'paid', 'Verified': 'verified', 'Cancelled': 'cancelled', 'Internal': 'internal' };
 const NEXT_STEP = { 'Quote sent': ['approve', 'Mark approved'], 'Approved': ['pay', 'Mark paid'], 'Paid': ['verify', 'Mark verified'] };
-const DEFAULT_FILTERS = { statuses: ['Quote sent', 'Approved', 'Paid', 'Verified', 'Cancelled'], dateField: 'sent_at', preset: 'all', from: '', to: '', asOf: '', lab: '', clientType: '', channel: '', search: '' };
+const DEFAULT_FILTERS = { statuses: ['Quote sent', 'Approved', 'Paid', 'Verified', 'Cancelled'], dateField: 'sent_at', preset: 'all', from: '', to: '', asOf: '', lab: '', client: '', owner: '', channel: '', search: '' };
 
 let projects = [], packages = [];
 let F = loadFilters();
@@ -200,7 +200,12 @@ function fmtHrs(h) { return String(+Number(h || 0).toFixed(1)); }
 function fmtILS(n) { return '₪' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
 
 function loadFilters() {
-  try { return { ...DEFAULT_FILTERS, ...JSON.parse(localStorage.getItem('ia-quotes-filters') || '{}') }; } catch (e) { return { ...DEFAULT_FILTERS }; }
+  try {
+    const f = { ...DEFAULT_FILTERS, ...JSON.parse(localStorage.getItem('ia-quotes-filters') || '{}') };
+    delete f.clientType;
+    if (['this-quarter', 'last-quarter'].includes(f.preset)) Object.assign(f, { preset: 'all', from: '', to: '' });
+    return f;
+  } catch (e) { return { ...DEFAULT_FILTERS }; }
 }
 function saveFilters() { try { localStorage.setItem('ia-quotes-filters', JSON.stringify(F)); } catch (e) {} }
 
@@ -219,7 +224,7 @@ function statusOf(k, asOf) {
 // ── Data ──
 async function loadData() {
   const [{ data: projs, error: pe }, { data: pkgs, error: ke }] = await Promise.all([
-    db.from('projects').select('id,name,team,pi,client_type,archived'),
+    db.from('projects').select('id,name,team,pi,client_type,team_member,archived'),
     db.from('hour_packages').select('*').neq('kind', 'Legacy')
   ]);
   if (pe) throw pe; if (ke) throw ke;
@@ -240,7 +245,8 @@ function filtered() {
       if (!d || (from && d < from) || (to && d > to)) return false;
     }
     if (F.lab && (k.project.pi || '') !== F.lab) return false;
-    if (F.clientType && (k.project.client_type || '') !== F.clientType) return false;
+    if (F.client && (k.project.team || '') !== F.client) return false;
+    if (F.owner && (k.project.team_member || '') !== F.owner) return false;
     if (F.channel && (k.paid_channel || '') !== F.channel) return false;
     if (q && ![k.project.name, k.project.team, k.project.pi, k.quote_no].some(v => String(v || '').toLowerCase().includes(q))) return false;
     return true;
@@ -258,16 +264,16 @@ function setRange() {
   saveFilters(); render();
 }
 function setAsOf() { F.asOf = document.getElementById('f-asof').value.trim(); ui = { menu: null, action: null }; saveFilters(); render(); }
+const FISCAL_YEAR_START_MONTH = 9;  // 0-based: the year runs 1 October → 30 September
 function applyPreset(v) {
-  const now = new Date(), y = now.getFullYear(), m = now.getMonth(), qStart = Math.floor(m / 3) * 3;
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth();
+  const fyStart = m >= FISCAL_YEAR_START_MONTH ? y : y - 1;  // calendar year in which the current fiscal year began
   const range = {
     'all': [null, null],
     'this-month': [new Date(y, m, 1), new Date(y, m + 1, 0)],
     'last-month': [new Date(y, m - 1, 1), new Date(y, m, 0)],
-    'this-quarter': [new Date(y, qStart, 1), new Date(y, qStart + 3, 0)],
-    'last-quarter': [new Date(y, qStart - 3, 1), new Date(y, qStart, 0)],
-    'this-year': [new Date(y, 0, 1), new Date(y, 11, 31)],
-    'last-year': [new Date(y - 1, 0, 1), new Date(y - 1, 11, 31)],
+    'this-year': [new Date(fyStart, FISCAL_YEAR_START_MONTH, 1), new Date(fyStart + 1, FISCAL_YEAR_START_MONTH, 0)],
+    'last-year': [new Date(fyStart - 1, FISCAL_YEAR_START_MONTH, 1), new Date(fyStart, FISCAL_YEAR_START_MONTH, 0)],
   }[v];
   F.preset = v;
   if (range) { F.from = range[0] ? fmtDate(isoOf(range[0])) : ''; F.to = range[1] ? fmtDate(isoOf(range[1])) : ''; }
@@ -292,7 +298,10 @@ function renderFilters() {
   document.getElementById('f-search').value = F.search;
   const uniq = f => [...new Set(packages.map(k => f(k)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   fillSelect('f-lab', uniq(k => k.project.pi), F.lab, 'All');
-  fillSelect('f-ctype', uniq(k => k.project.client_type), F.clientType, 'All');
+  // Name banks come from all projects, so any client or owner can be picked
+  const allOf = f => [...new Set(projects.map(f).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  fillSelect('f-client', allOf(p => p.team), F.client, 'All');
+  fillSelect('f-owner', allOf(p => p.team_member), F.owner, 'All');
   fillSelect('f-channel', PAID_CHANNELS, F.channel, 'Any');
   const notes = [];
   if (F.asOf && toISO(F.asOf)) notes.push(`Statuses are shown as of ${F.asOf}; step buttons are hidden.`);
