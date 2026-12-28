@@ -779,7 +779,7 @@ function renderSummary(list) {
     <div class="sitem"><div class="lbl">Total Budget</div><div class="val">${totBudget}h</div></div>
     <div class="sitem"><div class="lbl">Hours Logged</div><div class="val">${totLogged.toFixed(1)}h</div><div class="sub">${totBudget ? Math.round(totLogged/totBudget*100) : 0}% of budget</div></div>
     ${waiting ? `<div class="sitem"><div class="lbl">⏳ Waiting</div><div class="val" style="color:#6d28d9;">${waiting}</div><div class="sub">paused</div></div>` : ''}
-    ${behind  ? `<div class="sitem warn"><div class="lbl">⚠ Behind Pace</div><div class="val">${behind}</div></div>` : ''}
+    ${behind && viewMode !== 'EILAM' ? `<div class="sitem warn"><div class="lbl">⚠ Behind Pace</div><div class="val">${behind}</div></div>` : ''}
     ${over    ? `<div class="sitem warn"><div class="lbl">⚠ Over Budget</div><div class="val">${over}</div></div>` : ''}
   `;
 }
@@ -1007,22 +1007,12 @@ function buildEilamCard(p) {
   const bud  = approvedBudget(p);
   const over = lg > bud;
   const unpaid = unpaidApprovedHrs(p);
-  const pace = paceStatus(p);
-  const today = new Date(); today.setHours(0,0,0,0);
-
-  let daysLeftStr = '—', daysLeftClass = '';
-  if (p.deadline) {
-    const daysLeft = Math.ceil((new Date(p.deadline) - today) / (1000*3600*24));
-    daysLeftStr   = daysLeft < 0 ? `${Math.abs(daysLeft)}d overdue` : `${daysLeft}d left`;
-    daysLeftClass = daysLeft < 0 ? 'red' : daysLeft < 14 ? 'amber' : '';
-  }
+  // EILAM shows no deadline countdown and no pace (On Track / Behind) badge; AMIR keeps both
   const statusBadge = p.status==='Done' ? `<span class="badge b-done">Done</span>`
     : p.status==='In Development' ? `<span class="badge b-inprog">In Development</span>`
     : p.status==='Running' ? `<span class="badge b-running">Running</span>`
     : p.status==='Waiting' ? `<span class="badge b-waiting">Waiting</span>`
     : `<span class="badge b-todo">To Do</span>`;
-  const paceBadge = pace==='on-track' ? `<span class="badge b-track">On Track</span>`
-    : pace==='behind' ? `<span class="badge b-behind">Behind</span>` : '';
   const archivedBadge = p.archived ? `<span class="badge b-archived">🗄 Archived</span>` : '';
 
   const who = [p.team, p.pi].filter(Boolean).map(escHTML).join('<span class="sep"> · </span>');
@@ -1038,7 +1028,7 @@ function buildEilamCard(p) {
       ${who ? `<div class="e-who">${who}</div>` : ''}
       <div class="cs-header">
         <span class="cs-name">${escHTML(p.name)}</span>
-        ${statusBadge}${paceBadge}${archivedBadge}
+        ${statusBadge}${archivedBadge}
       </div>
       ${p.remarks ? `<div class="cs-remarks">${escHTML(p.remarks)}</div>` : ''}
       <div class="cs-progress">
@@ -1046,7 +1036,6 @@ function buildEilamCard(p) {
           ${eilamBarHTML(lg, bud, unpaid)}
           <div class="e-hours">${fmtHrs(lg)} / ${fmtHrs(bud)}h${over ? '<span class="over">Over Budget</span>' : ''}${unpaid > 0 ? `<span class="e-unpaid">${fmtHrs(unpaid)}h approved, not paid</span>` : ''}</div>
         </div>
-        <div class="cs-deadline ${daysLeftClass}">${daysLeftStr}</div>
       </div>
     </div>
     <div class="e-actions">
