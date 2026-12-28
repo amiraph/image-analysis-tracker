@@ -268,12 +268,12 @@ html[data-mode="EILAM"] .owner-band.no-owner { background: transparent; border-r
 /* Icon buttons with a hover / focus label; Archive sits apart on the right */
 .e-actions { align-items: center; }
 .e-ico { position: relative; display: inline-flex; align-items: center; gap: 4px; height: 28px; min-width: 30px; padding: 0 7px; justify-content: center;
-  border: 1.5px solid var(--border); border-radius: 7px; background: #fff; color: #4b5563; cursor: pointer; }
-.e-ico svg { width: 15px; height: 15px; flex: 0 0 auto; }
+  border: 1px solid var(--border); border-radius: 7px; background: #fff; color: #6b7280; cursor: pointer; }
+.e-ico svg { width: 15px; height: 15px; flex: 0 0 auto; stroke-width: 1.5; }  /* thinner lines than the global 2px icons: quieter on the card */
 .e-ico:hover { border-color: #b8bfcc; color: var(--text); }
 .e-ico.active { border-color: var(--accent); color: var(--accent); background: #eef2ff; }
 .e-ico:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.e-cnt { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.e-cnt { font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .e-ico.e-archive { margin-left: auto; }
 .e-ico.e-archive:hover { border-color: #f5b5b5; color: var(--red); }
 .e-ico[data-tip]::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
