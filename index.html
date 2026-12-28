@@ -331,10 +331,17 @@ html[data-mode="EILAM"] header h1 { color: #1f2937; }
 html[data-mode="EILAM"] header .date { color: #6b7280; }
 html[data-mode="EILAM"] header svg { stroke: #64748b; }
 html[data-mode="EILAM"] header h1 + span { background: #e2e6ee !important; color: #475569 !important; }
-html[data-mode="EILAM"] header a, html[data-mode="EILAM"] header .add-btn {
-  background: #fff !important; color: #374151 !important; border-color: #d6dae3 !important; }
-html[data-mode="EILAM"] header a:hover, html[data-mode="EILAM"] header .add-btn:hover { background: #f8f9fb !important; border-color: #b8bfcc !important; }
-html[data-mode="EILAM"] header [aria-current="page"] { background: #e3e7ef !important; border-color: #c3c9d6 !important; color: #111827 !important; }
+/* Page links as a second toggle, same rule as the mode toggle: white + raised = selected */
+.page-tabs { display: contents; }  /* AMIR: links stay as they were */
+html[data-mode="EILAM"] .page-tabs { display: inline-flex; background: #e3e6ec; border: 1.5px solid #d3d8e1; border-radius: 99px; padding: 2px; gap: 2px; }
+html[data-mode="EILAM"] .page-tabs a { background: transparent !important; border: 0 !important; color: #6b7280 !important;
+  border-radius: 99px !important; padding: 5px 12px !important; font-size: 12.5px !important; box-shadow: none; }
+html[data-mode="EILAM"] .page-tabs a:hover { color: #374151 !important; }
+html[data-mode="EILAM"] .page-tabs a[aria-current="page"] { background: #fff !important; color: #111827 !important; box-shadow: 0 1px 2px rgba(17,24,39,.1); }
+html[data-mode="EILAM"] .page-tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* + Add Project is an action, not a choice: soft purple fill */
+html[data-mode="EILAM"] header .add-btn { background: #ede9fe !important; color: #4c1d95 !important; border-color: #ddd6fe !important; }
+html[data-mode="EILAM"] header .add-btn:hover { background: #e4dcfd !important; border-color: #c4b5fd !important; }
 html[data-mode="EILAM"] .mode-toggle { background: #e3e6ec; border-color: #d3d8e1; }
 html[data-mode="EILAM"] .mode-toggle button { color: #6b7280; }
 html[data-mode="EILAM"] .mode-toggle button:hover { color: #374151; }
@@ -368,9 +375,11 @@ html[data-mode="EILAM"] .cs-mini-bar-fill.over-fill { background: #f4a5a5; }
         <button type="button" data-mode-btn="AMIR" onclick="setViewMode('AMIR')">AMIR</button>
         <button type="button" data-mode-btn="EILAM" onclick="setViewMode('EILAM')">EILAM</button>
       </div>
-      <a href="index.html" aria-current="page" style="background:rgba(255,255,255,.3);color:#fff;border:1.5px solid rgba(255,255,255,.6);border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;text-decoration:none;">📋 Projects</a>
-      <a href="team.html" style="background:rgba(255,255,255,.15);color:#fff;border:1.5px solid rgba(255,255,255,.3);border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;text-decoration:none;">👥 Team</a>
-      <a href="quotes.html" data-mode-only="EILAM" style="background:rgba(255,255,255,.15);color:#fff;border:1.5px solid rgba(255,255,255,.3);border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;text-decoration:none;">🧾 Quotes</a>
+      <nav class="page-tabs" aria-label="Pages">
+        <a href="index.html" aria-current="page" style="background:rgba(255,255,255,.3);color:#fff;border:1.5px solid rgba(255,255,255,.6);border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;text-decoration:none;">📋 Projects</a>
+        <a href="team.html" style="background:rgba(255,255,255,.15);color:#fff;border:1.5px solid rgba(255,255,255,.3);border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;text-decoration:none;">👥 Team</a>
+        <a href="quotes.html" data-mode-only="EILAM" style="background:rgba(255,255,255,.15);color:#fff;border:1.5px solid rgba(255,255,255,.3);border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;text-decoration:none;">🧾 Quotes</a>
+      </nav>
       <button class="add-btn" style="margin-left:0;" onclick="openAddModal()">+ Add Project</button>
     </div>
   </header>
