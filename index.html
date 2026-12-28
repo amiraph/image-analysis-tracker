@@ -1183,7 +1183,7 @@ function buildEilamCard(p) {
     <div class="e-actions">
       <button class="e-ico${panel==='log'?' active':''}" data-tip="Log Hours" aria-label="Log Hours" aria-pressed="${panel==='log'}" onclick="toggleEilamPanel('${p.id}','log')">${ICON_CLOCK}${nLogs ? `<span class="e-cnt">${nLogs}</span>` : ''}</button>
       <button class="e-ico${panel==='comments'?' active':''}" data-tip="Remarks & Comments" aria-label="Remarks and Comments" aria-pressed="${panel==='comments'}" onclick="toggleEilamPanel('${p.id}','comments')">${ICON_CHAT}${nComments ? `<span class="e-cnt">${nComments}</span>` : ''}</button>
-      <button class="e-ico${panel==='budget'?' active':''}" data-tip="Budgets" aria-label="Budgets" aria-pressed="${panel==='budget'}" onclick="toggleEilamPanel('${p.id}','budget')">${ICON_DOLLAR}</button>
+      <button class="e-ico${panel==='budget'?' active':''}" data-tip="Budget" aria-label="Budget" aria-pressed="${panel==='budget'}" onclick="toggleEilamPanel('${p.id}','budget')">${ICON_DOLLAR}</button>
       <button class="e-ico" data-tip="Edit" aria-label="Edit" onclick="openEditModal('${p.id}')">${ICON_PENCIL}</button>
       <button class="e-ico e-archive" data-tip="${p.archived ? 'Unarchive' : 'Archive'}" aria-label="${p.archived ? 'Unarchive' : 'Archive'}" onclick="setArchived('${p.id}', ${p.archived ? 'false' : 'true'})">${p.archived ? ICON_UNARCHIVE : ICON_ARCHIVE}</button>
     </div>
