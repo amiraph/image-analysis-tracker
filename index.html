@@ -875,12 +875,12 @@ function buildCardElement(p) {
     card.innerHTML = `
       ${ownerBandHTML(p)}
       <div class="card-summary" onclick="toggleExpand('${p.id}')">
+        <div class="cs-sub">${[p.team, p.pi].filter(Boolean).join(' · ') || '—'}</div>
         <div class="cs-header">
           <span class="cs-chevron">▸</span>
           <span class="cs-name">${p.name}</span>
           ${statusBadge}${paceBadge}${archivedBadge}
         </div>
-        <div class="cs-sub">${[p.team, p.pi].filter(Boolean).join(' · ') || '—'}</div>
         ${p.remarks ? `<div class="cs-remarks">${p.remarks}</div>` : ''}
         ${overBudgetRow ? `<div class="cs-over-row">${overBudgetRow}</div>` : ''}
         <div class="cs-progress">
@@ -896,9 +896,9 @@ function buildCardElement(p) {
       <div class="card-details">
         <div class="card-main">
           <div class="card-identity">
-            <div class="pname">${p.name}</div>
             <div class="pteam">${p.team||''}</div>
             <div class="ppi">${p.pi||''}</div>
+            <div class="pname">${p.name}</div>
             <div class="meta-row" style="margin-top:8px;">${statusBadge}${paceBadge}</div>
             ${overBudgetRow ? `<div class="meta-row">${overBudgetRow}</div>` : ''}
             ${archivedBadge ? `<div class="meta-row">${archivedBadge}</div>` : ''}
@@ -1033,11 +1033,11 @@ function buildEilamCard(p) {
   card.innerHTML = `
     ${ownerBandHTML(p)}
     <div class="card-summary">
+      ${who ? `<div class="e-who">${who}</div>` : ''}
       <div class="cs-header">
         <span class="cs-name">${escHTML(p.name)}</span>
         ${statusBadge}${paceBadge}${archivedBadge}
       </div>
-      ${who ? `<div class="e-who">${who}</div>` : ''}
       ${p.remarks ? `<div class="cs-remarks">${escHTML(p.remarks)}</div>` : ''}
       <div class="cs-progress">
         <div class="cs-bar-wrap">
