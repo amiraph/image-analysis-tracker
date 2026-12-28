@@ -296,10 +296,9 @@ function renderFilters() {
   document.getElementById('f-to').value = F.to;
   document.getElementById('f-asof').value = F.asOf;
   document.getElementById('f-search').value = F.search;
-  const uniq = f => [...new Set(packages.map(k => f(k)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  fillSelect('f-lab', uniq(k => k.project.pi), F.lab, 'All');
   // Name banks come from all projects, so any client or owner can be picked
   const allOf = f => [...new Set(projects.map(f).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  fillSelect('f-lab', allOf(p => p.pi), F.lab, 'All');
   fillSelect('f-client', allOf(p => p.team), F.client, 'All');
   fillSelect('f-owner', allOf(p => p.team_member), F.owner, 'All');
   fillSelect('f-channel', PAID_CHANNELS, F.channel, 'Any');
