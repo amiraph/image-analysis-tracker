@@ -314,7 +314,15 @@ html[data-mode="EILAM"] .owner-band.no-owner { background: transparent; border-r
 .b-more { border: none; background: none; color: var(--muted); font-size: 16px; line-height: 1; padding: 2px 6px; border-radius: 5px; cursor: pointer; }
 .b-more:hover { background: #eef0f6; color: var(--text); }
 .b-list { margin-top: 6px; }
-.b-upload-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex-basis: 100%; }
+.b-upload-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex-basis: 100%; margin-bottom: 8px; }
+/* Compact field widths for the log / budget rows; .e-one keeps the whole row on one line, the free text field takes what is left */
+.e-row .w-date { flex: 0 1 86px; } .e-row .w-hrs { flex: 0 1 46px; } .e-row .w-type { flex: 0 1 80px; } .e-row .w-kind { flex: 0 1 80px; }
+.e-row .w-amt { flex: 1 1 66px; } .e-row .w-qno { flex: 1 1 90px; } .e-row .w-sent { flex: 1 1 84px; }
+.e-row [class^="w-"] { min-width: 0; } .e-row [class^="w-"] input, .e-row [class^="w-"] select, .e-one .grow input { width: 100%; min-width: 0; padding: 0 6px; height: 30px; box-sizing: border-box; }
+.e-one { flex-wrap: nowrap; } .e-one .grow { flex: 1 1 0; min-width: 0; } .e-one > .e-btn { flex: 0 0 auto; height: 30px; padding: 0 10px; }
+/* No spin arrows in these short number boxes (arrow keys still step) */
+.e-row input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+.e-row input[type=number]::-webkit-inner-spin-button, .e-row input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .e-row label.b-upload { display: inline-block; text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 500; color: var(--text); }
 .b-file { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; background: #f3f4f6; border-radius: 6px; padding: 3px 4px 3px 8px; }
 .b-file button { border: none; background: none; cursor: pointer; color: var(--muted); font-size: 12px; padding: 0 4px; }
@@ -1163,11 +1171,11 @@ function eilamLogPanelHTML(p) {
   }).join('');
   const enter = `onkeydown="if(event.key==='Enter'){event.preventDefault();addLog('${p.id}');}"`;
   return `<div class="e-panel">
-    <div class="e-row">
-      <label>Date<input type="text" id="li-date-${p.id}" value="${todayDDMMYYYY()}" placeholder="DD/MM/YYYY" maxlength="10" oninput="autoFmtDate(this)" style="width:100px;"/></label>
-      <label>Hours<input type="number" id="li-hrs-${p.id}" min="0.5" step="0.5" placeholder="4" style="width:66px;" ${enter}/></label>
-      <label>Type<select id="li-type-${p.id}"><option value="Dev">Dev</option><option value="Run">Run</option><option value="Training">Training</option></select></label>
-      <label class="grow">Note<input type="text" id="li-note-${p.id}" placeholder="What was done?" ${enter}/></label>
+    <div class="e-row e-one">
+      <label class="w-date">Date<input type="text" id="li-date-${p.id}" value="${todayDDMMYYYY()}" placeholder="DD/MM/YYYY" maxlength="10" oninput="autoFmtDate(this)"/></label>
+      <label class="w-hrs">Hours<input type="number" id="li-hrs-${p.id}" min="0.5" step="0.5" placeholder="4" ${enter}/></label>
+      <label class="w-type">Type<select id="li-type-${p.id}"><option value="Dev">Dev</option><option value="Run">Run</option><option value="Training">Training</option></select></label>
+      <label class="grow">Note<input type="text" id="li-note-${p.id}" placeholder="Details" ${enter}/></label>
       <button type="button" class="e-btn" onclick="addLog('${p.id}')">Log</button>
     </div>
     ${logs.length ? `<button type="button" class="e-link" onclick="toggleEilamLogList('${p.id}')">${listOpen ? 'Hide entries ▴' : `Show entries (${logs.length}) ▾`}</button>` : '<div class="e-empty">No hours logged yet.</div>'}
@@ -1256,18 +1264,21 @@ function bankDraftSet(key, field, value) { if (bankDraft[key]) bankDraft[key][fi
 function draftInput(key, d, field, attrs) {
   return `<input ${attrs} value="${escHTML(d[field] ?? '')}" oninput="bankDraftSet('${key}','${field}',this.value)"/>`;
 }
-// Quote fields + upload control, shared by the add and edit forms
-function quoteFieldsHTML(key, d, existingFile) {
+// Quote upload control, shared by the add and edit forms
+function quoteUploadHTML(key, d, existingFile) {
   const safeKey = key.replace(':', '-');
   const upload = d.file
     ? `<span class="b-file">📎 ${escHTML(d.file.name)} <button type="button" title="Remove file" aria-label="Remove file" onclick="bankClearFile('${key}')">✕</button></span>`
-    : `<label class="e-btn b-upload" for="bf-${safeKey}">${existingFile ? 'Replace quote file' : 'Upload quote (PDF / Word)'}</label>
+    : `<label class="e-btn b-upload" for="bf-${safeKey}">${existingFile ? 'Replace quote file' : 'Upload quote'}</label>
        <input type="file" id="bf-${safeKey}" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none;" onchange="bankFileChosen('${key}', this)"/>`;
+  return `<div class="b-upload-row">${upload}${existingFile && !d.file ? `<span class="b-filemsg">Current: ${escHTML(existingFile)}</span>` : ''}${d.fileMsg ? `<span class="b-filemsg">${escHTML(d.fileMsg)}</span>` : ''}</div>`;
+}
+// Quote fields (amount, quote #, sent); the upload control is rendered above the field row
+function quoteFieldsHTML(key, d) {
   return `
-    <label>₪ Amount${draftInput(key, d, 'amount', 'type="number" min="0" step="1" placeholder="3000" style="width:86px;"')}</label>
-    <label>Quote #${draftInput(key, d, 'quote_no', 'type="text" placeholder="019270003" style="width:100px;"')}</label>
-    <label>Sent${draftInput(key, d, 'sent', 'type="text" maxlength="10" placeholder="Today" style="width:96px;"').replace('oninput="bankDraftSet', 'oninput="autoFmtDate(this);bankDraftSet')}</label>
-    <div class="b-upload-row">${upload}${existingFile && !d.file ? `<span class="b-filemsg">Current: ${escHTML(existingFile)}</span>` : ''}${d.fileMsg ? `<span class="b-filemsg">${escHTML(d.fileMsg)}</span>` : ''}</div>`;
+    <label class="w-amt">₪ Amount${draftInput(key, d, 'amount', 'type="number" min="0" step="1" placeholder="3000"')}</label>
+    <label class="w-qno">Quote #${draftInput(key, d, 'quote_no', 'type="text" placeholder="019270003"')}</label>
+    <label class="w-sent">Sent${draftInput(key, d, 'sent', 'type="text" maxlength="10" placeholder="Today"').replace('oninput="bankDraftSet', 'oninput="autoFmtDate(this);bankDraftSet')}</label>`;
 }
 
 function budgetPanelHTML(p) {
@@ -1278,11 +1289,12 @@ function budgetPanelHTML(p) {
   if (bankAddOpen.has(id)) {
     const key = `add:${id}`, d = addDraft(id);
     add = `<div class="b-add">
-      <div class="e-row">
-        <label>Kind<select id="bk-kind-${id}" onchange="bankDraftSet('${key}','kind',this.value);refreshCard('${id}')">
+      ${d.kind === 'Quote' ? quoteUploadHTML(key, d, null) : ''}
+      <div class="e-row e-one">
+        <label class="w-kind">Kind<select id="bk-kind-${id}" onchange="bankDraftSet('${key}','kind',this.value);refreshCard('${id}')">
           <option value="Quote"${d.kind === 'Quote' ? ' selected' : ''}>Quote</option><option value="Internal"${d.kind === 'Internal' ? ' selected' : ''}>Internal</option></select></label>
-        <label>Hours${draftInput(key, d, 'hours', `type="number" id="bk-hrs-${id}" min="0.5" step="0.5" placeholder="10" style="width:66px;"`)}</label>
-        ${d.kind === 'Quote' ? quoteFieldsHTML(key, d, null) : `<label class="grow">Note${draftInput(key, d, 'note', 'type="text" placeholder="What is this allocation for?"')}</label>`}
+        <label class="w-hrs">Hours${draftInput(key, d, 'hours', `type="number" id="bk-hrs-${id}" min="0.5" step="0.5" placeholder="10"`)}</label>
+        ${d.kind === 'Quote' ? quoteFieldsHTML(key, d) : `<label class="grow">Note${draftInput(key, d, 'note', 'type="text" placeholder="What is this allocation for?"')}</label>`}
       </div>
       <div class="e-row" style="margin-top:8px;">
         <button type="button" class="e-btn" onclick="bankSubmit('${key}')">Add block</button>
@@ -1324,9 +1336,10 @@ function bankItemHTML(p, k) {
   } else if (bankUI.edit === kid) {
     const key = `edit:${kid}`, d = editDraft(k);
     sub = `<div class="b-sub">
+      ${k.kind === 'Quote' ? quoteUploadHTML(key, d, k.quote_file_name) : ''}
       <div class="e-row">
-        <label>Hours${draftInput(key, d, 'hours', `type="number" id="be-hrs-${kid}" min="0.5" step="0.5" style="width:66px;"`)}</label>
-        ${k.kind === 'Quote' ? quoteFieldsHTML(key, d, k.quote_file_name) : ''}
+        <label class="w-hrs">Hours${draftInput(key, d, 'hours', `type="number" id="be-hrs-${kid}" min="0.5" step="0.5"`)}</label>
+        ${k.kind === 'Quote' ? quoteFieldsHTML(key, d) : ''}
         <label class="grow">Note${draftInput(key, d, 'note', 'type="text"')}</label>
       </div>
       <div class="e-row" style="margin-top:8px;">
