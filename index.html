@@ -229,8 +229,13 @@ html[data-mode="EILAM"] .cards-grid { align-items: start; }  /* an open panel mu
 .e-card .card-summary { cursor: default; }
 .e-card .card-summary:hover { background: none; }
 .e-who { font-size: 13px; font-weight: 600; color: var(--text); }
+/* Owner (BCF Team Member): vertical band on the card's left edge, colour per owner */
+.project-card { position: relative; padding-left: 22px; }
+.owner-band { position: absolute; left: 0; top: 0; bottom: 0; width: 22px; background: var(--ob, #cbd5e1); color: #fff;
+  display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.owner-band span { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 10.5px; font-weight: 700; letter-spacing: .06em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-height: calc(100% - 12px); }
 .e-who .sep { color: var(--muted); font-weight: 400; }
-.e-owner { font-size: 11.5px; color: var(--muted); }
 .e-hours { font-size: 11px; color: var(--muted); margin-top: 3px; white-space: nowrap; }
 .e-hours .over { color: var(--red); font-weight: 700; margin-left: 6px; }
 .e-actions { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 10px 9px; border-top: 1px solid var(--border); background: #fafbff; }
@@ -863,13 +868,14 @@ function buildCardElement(p) {
     card.className = `project-card${over?' over-budget':''}${p.archived?' is-archived':''}${isExpanded?' expanded':''}`;
     card.id = `card-${p.id}`;
     card.innerHTML = `
+      ${ownerBandHTML(p)}
       <div class="card-summary" onclick="toggleExpand('${p.id}')">
         <div class="cs-header">
           <span class="cs-chevron">▸</span>
           <span class="cs-name">${p.name}</span>
           ${statusBadge}${paceBadge}${archivedBadge}
         </div>
-        <div class="cs-sub">${p.team_member||'—'}${p.team?` · ${p.team}`:''}${p.pi?` · ${p.pi}`:''}</div>
+        <div class="cs-sub">${[p.team, p.pi].filter(Boolean).join(' · ') || '—'}</div>
         ${p.remarks ? `<div class="cs-remarks">${p.remarks}</div>` : ''}
         ${overBudgetRow ? `<div class="cs-over-row">${overBudgetRow}</div>` : ''}
         <div class="cs-progress">
@@ -888,7 +894,6 @@ function buildCardElement(p) {
             <div class="pname">${p.name}</div>
             <div class="pteam">${p.team||''}</div>
             <div class="ppi">${p.pi||''}</div>
-            ${p.team_member ? `<div class="ppi">${p.team_member}</div>` : ''}
             <div class="meta-row" style="margin-top:8px;">${statusBadge}${paceBadge}</div>
             ${overBudgetRow ? `<div class="meta-row">${overBudgetRow}</div>` : ''}
             ${archivedBadge ? `<div class="meta-row">${archivedBadge}</div>` : ''}
@@ -965,6 +970,21 @@ function buildCardElement(p) {
     return card;
 }
 
+// ── Owner band (both modes) ──
+const OWNER_COLORS = ['#4f46e5', '#0891b2', '#059669', '#d97706', '#db2777', '#7c3aed', '#2563eb', '#475569'];
+function ownerColor(name) {
+  // Owners sorted by name take palette colours in order, so different owners never share a colour (up to 8)
+  const owners = [...new Set(projects.map(p => (p.team_member || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const i = owners.indexOf(name);
+  return OWNER_COLORS[(i < 0 ? 0 : i) % OWNER_COLORS.length];
+}
+function ownerBandHTML(p) {
+  const name = (p.team_member || '').trim();
+  return name
+    ? `<div class="owner-band" style="--ob:${ownerColor(name)}" title="Owner: ${escHTML(name)}" aria-label="Owner: ${escHTML(name)}"><span>${escHTML(name)}</span></div>`
+    : `<div class="owner-band" title="No owner" aria-label="No owner"></div>`;
+}
+
 // ── EILAM card ──
 // Collapsed-only card; Log Hours / Comments open as panels below it (one at a time).
 const eilamPanel = {};             // project id → 'log' | 'comments'
@@ -1004,13 +1024,13 @@ function buildEilamCard(p) {
   card.className = `project-card e-card${over?' over-budget':''}${p.archived?' is-archived':''}`;
   card.id = `card-${p.id}`;
   card.innerHTML = `
+    ${ownerBandHTML(p)}
     <div class="card-summary">
       <div class="cs-header">
         <span class="cs-name">${escHTML(p.name)}</span>
         ${statusBadge}${paceBadge}${archivedBadge}
       </div>
       ${who ? `<div class="e-who">${who}</div>` : ''}
-      ${p.team_member ? `<div class="e-owner">${escHTML(p.team_member)}</div>` : ''}
       ${p.remarks ? `<div class="cs-remarks">${escHTML(p.remarks)}</div>` : ''}
       <div class="cs-progress">
         <div class="cs-bar-wrap">
