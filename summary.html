@@ -63,14 +63,16 @@ main { padding: 20px 32px 48px; max-width: 1600px; }
 .sec { display: flex; align-items: center; gap: 10px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 18px 0 8px; }
 .sec::after { content: ''; flex: 1; height: 1px; background: var(--border); }
 
-/* Distribution cards: one measure per card, one hue per measure (income violet, hours green); values + share printed on each row */
+/* Distribution cards: one measure per card, one hue per measure (income green = money, hours soft blue = time); values + share printed on each row */
 .dist-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-@media (max-width: 900px) { .dist-grid { grid-template-columns: 1fr; } }
+/* A hours-only card stays in the hours (right) column */
+.dist-grid.solo-hours > .dcard { grid-column: 2; }
+@media (max-width: 900px) { .dist-grid { grid-template-columns: 1fr; } .dist-grid.solo-hours > .dcard { grid-column: auto; } }
 .dcard { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px 10px; }
 .dcard h3 { font-size: 12px; font-weight: 700; color: var(--text); display: flex; align-items: baseline; gap: 8px; }
 .dcard h3 .kind { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 1px 7px; border-radius: 99px; }
-.dcard.income h3 .kind { background: #ede9fe; color: #5b21b6; }
-.dcard.hours h3 .kind { background: #dcfce7; color: #166534; }
+.dcard.income h3 .kind { background: #dcfce7; color: #166534; }
+.dcard.hours h3 .kind { background: #dbeafe; color: #1e40af; }
 .dcard .dnote { font-size: 11px; color: var(--muted); margin-top: 2px; }
 .drows { margin-top: 8px; display: flex; flex-direction: column; gap: 2px; }
 .drow { display: grid; grid-template-columns: minmax(90px, 34%) 1fr auto; align-items: center; gap: 10px; padding: 4px 6px; margin: 0 -6px; border-radius: 6px; font-size: 12.5px; }
@@ -79,8 +81,8 @@ main { padding: 20px 32px 48px; max-width: 1600px; }
 .drow.unset .lbl { color: var(--muted); font-style: italic; }
 .drow .track { height: 10px; background: #f1f3f6; border-radius: 99px; overflow: hidden; }
 .drow .fill { height: 100%; border-radius: 99px; min-width: 2px; }
-.dcard.income .fill { background: #a78bfa; }
-.dcard.hours .fill { background: #6fcf97; }
+.dcard.income .fill { background: #6fcf97; }
+.dcard.hours .fill { background: #8fb3ec; }
 .drow .val { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; min-width: 118px; }
 .drow .val .pct { color: var(--muted); display: inline-block; min-width: 40px; }
 .drow.zero .val { color: var(--muted); }
@@ -159,10 +161,8 @@ html[data-mode="EILAM"] .b-waiting { background: #ede9fe; color: #5b21b6; }
         <label>To<input type="text" id="f-to" placeholder="DD/MM/YYYY" maxlength="10" style="width:106px;" oninput="autoFmtDate(this)" onchange="setRange()"/></label>
         <label title="Which step of a quote counts it as income, and which date places it in the period">Income counted when
           <select id="f-stage" onchange="setFilter('stage', this.value)">
-            <option value="approved_at">Approved</option><option value="paid_at">Paid</option><option value="verified_at">Verified</option>
+            <option value="paid_at">Paid</option><option value="verified_at">Verified</option>
           </select></label>
-        <label>Hours types<div class="chips" id="f-types"></div></label>
-        <label>Owner<select id="f-owner" onchange="setFilter('owner', this.value)"></select></label>
         <span style="margin-left:auto;display:flex;gap:8px;">
           <button class="btn" onclick="resetFilters()">Reset filters</button>
           <button class="btn" onclick="exportCSV()">Export CSV</button>
@@ -189,8 +189,8 @@ const MERGED_ORDER = ['Academic', 'Hospital', 'Industry'];
 const IMAGING_TYPES = ['Microscopy', 'EM', 'CT', 'MRI', 'Ultrasound'];
 const NOT_SET = 'Not set';
 const TOP_N = 10;  // PI / LAB lists show the top rows, the rest behind "Show all"
-const DEFAULT_FILTERS = { preset: 'all', from: '', to: '', stage: 'paid_at', types: [...LOG_TYPES], owner: '' };
-const STAGE_LABEL = { approved_at: 'approved', paid_at: 'paid', verified_at: 'verified' };
+const DEFAULT_FILTERS = { preset: 'all', from: '', to: '', stage: 'paid_at' };
+const STAGE_LABEL = { paid_at: 'paid', verified_at: 'verified' };
 
 let projects = [], packages = [], logs = [];
 let F = loadFilters();
@@ -209,7 +209,12 @@ function fmtILS(n) { return '₪' + Number(n || 0).toLocaleString('en-US', { max
 function pct(v, total) { return total > 0 ? Math.round(v / total * 100) + '%' : '—'; }
 
 function loadFilters() {
-  try { return { ...DEFAULT_FILTERS, ...JSON.parse(localStorage.getItem('ia-summary-filters') || '{}') }; }
+  try {
+    const f = { ...DEFAULT_FILTERS, ...JSON.parse(localStorage.getItem('ia-summary-filters') || '{}') };
+    delete f.types; delete f.owner;
+    if (!STAGE_LABEL[f.stage]) f.stage = DEFAULT_FILTERS.stage;  // 'Approved' is no longer offered
+    return f;
+  }
   catch (e) { return { ...DEFAULT_FILTERS }; }
 }
 function saveFilters() { try { localStorage.setItem('ia-summary-filters', JSON.stringify(F)); } catch (e) {} }
@@ -217,7 +222,7 @@ function saveFilters() { try { localStorage.setItem('ia-summary-filters', JSON.s
 // ── Data ──
 async function loadData() {
   const [{ data: projs, error: pe }, { data: pkgs, error: ke }, { data: lg, error: le }] = await Promise.all([
-    db.from('projects').select('id,name,pi,client_type,imaging_type,team_member,archived'),
+    db.from('projects').select('id,name,team,pi,client_type,imaging_type,team_member,archived'),
     db.from('hour_packages').select('id,project_id,kind,amount_ils,approved_at,paid_at,verified_at,cancelled_at').eq('kind', 'Quote'),
     db.from('hour_logs').select('project_id,log_date,hours,type')
   ]);
@@ -236,10 +241,10 @@ function inRange(d) {
 }
 // Income: quotes that reached the chosen step inside the period; cancelled quotes never count
 function incomeItems() {
-  return packages.filter(k => !k.cancelled_at && k[F.stage] && inRange(k[F.stage]) && (!F.owner || (k.project.team_member || '') === F.owner));
+  return packages.filter(k => !k.cancelled_at && k[F.stage] && inRange(k[F.stage]));
 }
 function hourItems() {
-  return logs.filter(l => F.types.includes(l.type) && inRange(l.log_date) && (!F.owner || (l.project.team_member || '') === F.owner));
+  return logs.filter(l => inRange(l.log_date));  // all hour types always count
 }
 
 // Sum `val` per category; fixed order keeps listed categories (even at 0), otherwise rows sort by value. Not set always last.
@@ -259,6 +264,7 @@ function distribute(items, keyOf, val, order) {
 
 const DIMENSIONS = [
   { key: 'pi', title: 'PI / LAB / Dept. / Company', keyOf: x => (x.project.pi || '').trim(), order: null },
+  { key: 'client', title: 'Client Name', keyOf: x => (x.project.team || '').trim(), order: null },
   { key: 'ct', title: 'Client Type', keyOf: x => x.project.client_type || '', order: CLIENT_TYPES },
   { key: 'ctm', title: 'Client Type (merged)', note: 'Academic = Technion + Academic external · Hospital = Affiliated + External', keyOf: x => CLIENT_MERGED[x.project.client_type] || '', order: MERGED_ORDER },
   { key: 'img', title: 'Imaging Type', keyOf: x => x.project.imaging_type || '', order: IMAGING_TYPES },
@@ -266,7 +272,6 @@ const DIMENSIONS = [
 
 // ── Filters UI ──
 function setFilter(key, val) { F[key] = val; saveFilters(); render(); }
-function toggleType(t) { F.types = F.types.includes(t) ? F.types.filter(x => x !== t) : [...F.types, t]; saveFilters(); render(); }
 function setRange() {
   F.from = document.getElementById('f-from').value.trim();
   F.to = document.getElementById('f-to').value.trim();
@@ -288,7 +293,7 @@ function applyPreset(v) {
   if (range) { F.from = range[0] ? fmtDate(isoOf(range[0])) : ''; F.to = range[1] ? fmtDate(isoOf(range[1])) : ''; }
   saveFilters(); render();
 }
-function resetFilters() { F = { ...DEFAULT_FILTERS, types: [...LOG_TYPES] }; expanded.clear(); saveFilters(); render(); }
+function resetFilters() { F = { ...DEFAULT_FILTERS }; expanded.clear(); saveFilters(); render(); }
 function toggleExpand(key) { if (expanded.has(key)) expanded.delete(key); else expanded.add(key); render(); }
 
 // ── Render ──
@@ -319,27 +324,26 @@ function render() {
   document.getElementById('f-from').value = F.from;
   document.getElementById('f-to').value = F.to;
   document.getElementById('f-stage').value = F.stage;
-  document.getElementById('f-types').innerHTML = LOG_TYPES.map(t =>
-    `<button type="button" class="chip-toggle" aria-pressed="${F.types.includes(t)}" onclick="toggleType('${t}')">${t}</button>`).join('');
-  const owners = [...new Set(projects.map(p => (p.team_member || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  const sel = document.getElementById('f-owner');
-  sel.innerHTML = '<option value="">All</option>' + owners.map(o => `<option value="${escHTML(o)}">${escHTML(o)}</option>`).join('');
-  sel.value = owners.includes(F.owner) ? F.owner : '';
 
   const inc = incomeItems(), hrs = hourItems();
   const incTotal = inc.reduce((s, k) => s + (Number(k.amount_ils) || 0), 0);
   const hrsTotal = hrs.reduce((s, l) => s + (Number(l.hours) || 0), 0);
   const noAmount = inc.filter(k => k.amount_ils == null || k.amount_ils === '').length;
-  const byType = LOG_TYPES.filter(t => F.types.includes(t)).map(t => `${t} ${fmtHrs(hrs.filter(l => l.type === t).reduce((s, l) => s + (Number(l.hours) || 0), 0))}h`).join(' · ');
-  const incProjects = new Set(inc.map(k => k.project_id)).size, hrsProjects = new Set(hrs.map(l => l.project_id)).size;
+  const incP = new Set(inc.map(k => k.project_id)), hrsP = new Set(hrs.map(l => l.project_id));
+  const allP = new Set([...incP, ...hrsP]);
   document.getElementById('tiles').innerHTML = `
     <div class="tile"><div class="t-lbl">Total income</div><div class="t-val">${fmtILS(incTotal)}</div>
-      <div class="t-sub">${inc.length} quote${inc.length === 1 ? '' : 's'} ${STAGE_LABEL[F.stage]} · ${incProjects} project${incProjects === 1 ? '' : 's'}</div></div>
+      <div class="t-sub">${inc.length} quote${inc.length === 1 ? '' : 's'} ${STAGE_LABEL[F.stage]}</div></div>
     <div class="tile"><div class="t-lbl">Total hours</div><div class="t-val">${fmtHrs(hrsTotal)}h</div>
-      <div class="t-sub">${byType || 'No types selected'} · ${hrsProjects} project${hrsProjects === 1 ? '' : 's'}</div></div>`;
+      <div class="t-sub">${hrs.length} log entr${hrs.length === 1 ? 'y' : 'ies'}</div></div>
+    <div class="tile"><div class="t-lbl">Projects</div><div class="t-val">${allP.size}</div>
+      <div class="t-sub">${hrsP.size} with hours · ${incP.size} with income</div></div>`;
   document.getElementById('f-note').textContent = noAmount ? `${noAmount} counted quote${noAmount === 1 ? ' has' : 's have'} no ₪ amount and add${noAmount === 1 ? 's' : ''} ₪0 to income.` : '';
 
-  document.getElementById('dists').innerHTML = DIMENSIONS.map(dim => `
+  const typeDim = { key: 'type', title: 'Hours type', keyOf: l => l.type, order: LOG_TYPES };
+  document.getElementById('dists').innerHTML = `
+    <div class="sec">Hours type</div>
+    <div class="dist-grid solo-hours">${distCardHTML('hours', typeDim, distribute(hrs, typeDim.keyOf, l => l.hours, LOG_TYPES), hrsTotal)}</div>` + DIMENSIONS.map(dim => `
     <div class="sec">${escHTML(dim.title)}</div>
     <div class="dist-grid">
       ${distCardHTML('income', dim, distribute(inc, dim.keyOf, k => k.amount_ils, dim.order), incTotal)}
@@ -355,6 +359,7 @@ function exportCSV() {
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const lines = [['Breakdown', 'Category', 'Income (ILS)', 'Income share', 'Hours', 'Hours share'].map(q).join(',')];
   lines.push(['Total', '', incTotal, '100%', +fmtHrs(hrsTotal), '100%'].map(q).join(','));
+  for (const [k, v] of distribute(hrs, l => l.type, l => l.hours, LOG_TYPES)) lines.push(['Hours type', k, '', '', +fmtHrs(v), pct(v, hrsTotal)].map(q).join(','));
   for (const dim of DIMENSIONS) {
     const a = new Map(distribute(inc, dim.keyOf, k => k.amount_ils, dim.order));
     const b = new Map(distribute(hrs, dim.keyOf, l => l.hours, dim.order));
@@ -362,7 +367,7 @@ function exportCSV() {
     for (const c of cats) lines.push([dim.title, c, a.get(c) || 0, pct(a.get(c) || 0, incTotal), +fmtHrs(b.get(c) || 0), pct(b.get(c) || 0, hrsTotal)].map(q).join(','));
   }
   const period = F.from || F.to ? `${F.from || 'start'} to ${F.to || 'today'}` : 'all time';
-  lines.unshift(q(`Summary · income counted when ${STAGE_LABEL[F.stage]} · hours types: ${F.types.join(', ') || 'none'} · period: ${period}${F.owner ? ' · owner: ' + F.owner : ''}`));
+  lines.unshift(q(`Summary · income counted when ${STAGE_LABEL[F.stage]} · period: ${period}`));
   const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = `summary_${localISODate()}.csv`; a.click();
