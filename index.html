@@ -197,9 +197,12 @@ main { padding: 20px 32px; max-width: 1400px; margin: 0 auto; display: flex; fle
 .card-summary:hover { background: #fafbff; }
 .cs-header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cs-chevron { flex: 0 0 10px; color: var(--muted); font-size: 12px; transition: transform .15s ease; }
+/* AMIR: expand arrow sits in the left margin, so the client line and project name start at the same x */
+.project-card:not(.e-card) .card-summary { position: relative; }
+.project-card:not(.e-card) .cs-chevron { position: absolute; left: 6px; top: 15px; }
 .project-card.expanded .cs-chevron { transform: rotate(90deg); }
-.cs-name { font-size: 13.5px; font-weight: 700; }
-.cs-sub { font-size: 11.5px; color: var(--muted); }
+/* Client · PI line and project name share one title style */
+.cs-name, .cs-sub, .e-who { font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--text); }
 .cs-over-row { margin-top: 2px; }
 .cs-progress { display: flex; align-items: center; gap: 14px; margin-top: 2px; }
 .cs-bar-wrap { flex: 1 1 auto; min-width: 0; }
@@ -228,7 +231,6 @@ main { padding: 20px 32px; max-width: 1400px; margin: 0 auto; display: flex; fle
 html[data-mode="EILAM"] .cards-grid { align-items: start; }  /* an open panel must not stretch its row neighbours */
 .e-card .card-summary { cursor: default; }
 .e-card .card-summary:hover { background: none; }
-.e-who { font-size: 13px; font-weight: 600; color: var(--text); }
 /* Owner (BCF Team Member): vertical band on the card's left edge, colour per owner */
 .project-card { position: relative; padding-left: 16px; }
 .owner-band { position: absolute; left: 0; top: 0; bottom: 0; width: 16px; background: var(--ob, #f1f5f9); color: var(--ot, #334155);
