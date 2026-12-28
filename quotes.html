@@ -329,10 +329,16 @@ function renderFilters() {
   document.getElementById('f-to').value = F.to;
   document.getElementById('f-asof').value = F.asOf;
   document.getElementById('f-search').value = F.search;
-  // Name banks come from all projects, so any client or owner can be picked
+  // Client Name and PI / LAB narrow each other (both directions); other filters stay independent
+  const pickable = (field, otherField, otherVal) => [...new Set(projects.filter(p => !otherVal || (p[otherField] || '') === otherVal)
+    .map(p => p[field]).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const labs = pickable('pi', 'team', F.client), clients = pickable('team', 'pi', F.lab);
+  if (F.lab && !labs.includes(F.lab)) F.lab = '';
+  if (F.client && !clients.includes(F.client)) F.client = '';
+  fillSelect('f-lab', pickable('pi', 'team', F.client), F.lab, 'All');
+  fillSelect('f-client', pickable('team', 'pi', F.lab), F.client, 'All');
+  // Owner list comes from all projects, independent of the other filters
   const allOf = f => [...new Set(projects.map(f).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  fillSelect('f-lab', allOf(p => p.pi), F.lab, 'All');
-  fillSelect('f-client', allOf(p => p.team), F.client, 'All');
   fillSelect('f-owner', allOf(p => p.team_member), F.owner, 'All');
   fillSelect('f-channel', PAID_CHANNELS, F.channel, 'Any');
   const notes = [];

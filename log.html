@@ -83,6 +83,16 @@ table.q tr.cancelled td:not(.acts) { color: var(--muted); }
 .b-run { background: #ffedd5; color: #c2410c; }
 .b-training { background: #d1fae5; color: #047857; }
 table.q td.note { min-width: 220px; white-space: pre-wrap; overflow-wrap: anywhere; }
+table.q tr.editing td { background: #fafbff; }
+table.q tr.editing input, table.q tr.editing select { border: 1.5px solid var(--border); border-radius: 6px; padding: 4px 6px; font-size: 12.5px; font-family: inherit; background: #fff; }
+table.q tr.editing input:focus, table.q tr.editing select:focus { outline: none; border-color: var(--accent); }
+.acts { white-space: nowrap; text-align: right; }
+.acts .btn { padding: 3px 9px; font-size: 11.5px; }
+.acts .ico { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 0; background: none; color: var(--muted); border-radius: 5px; cursor: pointer; }
+.acts .ico svg { width: 14px; height: 14px; }
+.acts .ico:hover { background: #eef0f6; color: var(--text); }
+.acts .ico.del:hover { background: var(--red-light); color: var(--red); }
+.acts .ico:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* ── EILAM theme: neutral grey header (also signals the mode) + one soft pastel palette ── */
 html[data-mode="EILAM"] header { background: #dfe3ea; border-bottom: 1px solid #cbd1db; }
 html[data-mode="EILAM"] header h1 { color: #1f2937; }
@@ -166,7 +176,6 @@ html[data-mode="EILAM"] .b-waiting { background: #ede9fe; color: #5b21b6; }
         <label>PI / LAB / Dept. / Company<select id="f-lab" onchange="setFilter('lab', this.value)"></select></label>
         <label>Client Name<select id="f-client" onchange="setFilter('client', this.value)"></select></label>
         <label>Owner<select id="f-owner" onchange="setFilter('owner', this.value)"></select></label>
-        <label>Project<select id="f-project" onchange="setFilter('project', this.value)"></select></label>
         <label>Search<input type="text" id="f-search" placeholder="Project, client, PI, note" style="width:200px;" oninput="setFilter('search', this.value)"/></label>
         <span style="margin-left:auto;display:flex;gap:8px;">
           <button class="btn" onclick="resetFilters()">Reset filters</button>
@@ -187,9 +196,10 @@ const { createClient } = supabase;
 const db = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
 
 const LOG_TYPES = ['Dev', 'Run', 'Training'];
-const DEFAULT_FILTERS = { types: [...LOG_TYPES], preset: 'all', from: '', to: '', lab: '', client: '', owner: '', project: '', search: '' };
+const DEFAULT_FILTERS = { types: [...LOG_TYPES], preset: 'all', from: '', to: '', lab: '', client: '', owner: '', search: '' };
 
 let projects = [], logs = [];
+let editId = null;   // log entry being edited inline
 let F = loadFilters();
 
 // ── Helpers ──
@@ -203,9 +213,11 @@ function fmtHrs(h) { return String(+Number(h || 0).toFixed(1)); }
 function fmtILS(n) { return '₪' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
 
 const sum = (arr, f) => arr.reduce((s, x) => s + (Number(f(x)) || 0), 0);
+const ICON_PENCIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+const ICON_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
 
 function loadFilters() {
-  try { return { ...DEFAULT_FILTERS, ...JSON.parse(localStorage.getItem('ia-log-filters') || '{}') }; }
+  try { const f = { ...DEFAULT_FILTERS, ...JSON.parse(localStorage.getItem('ia-log-filters') || '{}') }; delete f.project; return f; }
   catch (e) { return { ...DEFAULT_FILTERS }; }
 }
 function saveFilters() { try { localStorage.setItem('ia-log-filters', JSON.stringify(F)); } catch (e) {} }
@@ -232,7 +244,6 @@ function filtered() {
     if (F.lab && (l.project.pi || '') !== F.lab) return false;
     if (F.client && (l.project.team || '') !== F.client) return false;
     if (F.owner && (l.project.team_member || '') !== F.owner) return false;
-    if (F.project && l.project_id !== F.project) return false;
     if (q && ![l.project.name, l.project.team, l.project.pi, l.project.team_member, l.note].some(v => String(v || '').toLowerCase().includes(q))) return false;
     return true;
   }).sort((a, b) => b.log_date.localeCompare(a.log_date) || (b.created_at || '').localeCompare(a.created_at || ''));
@@ -275,14 +286,16 @@ function render() {
   document.getElementById('f-from').value = F.from;
   document.getElementById('f-to').value = F.to;
   document.getElementById('f-search').value = F.search;
-  const uniq = f => [...new Set(projects.map(f).map(v => (v || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  fillSelect('f-lab', uniq(p => p.pi), F.lab, 'All');
-  fillSelect('f-client', uniq(p => p.team), F.client, 'All');
-  fillSelect('f-owner', uniq(p => p.team_member), F.owner, 'All');
-  const projSel = document.getElementById('f-project');
-  const projList = [...projects].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-  projSel.innerHTML = '<option value="">All</option>' + projList.map(p => `<option value="${p.id}">${escHTML(p.name || '—')}${p.archived ? ' (archived)' : ''}</option>`).join('');
-  projSel.value = projList.some(p => p.id === F.project) ? F.project : '';
+  // Client Name and PI / LAB narrow each other (both directions); other filters stay independent
+  const pickable = (field, otherField, otherVal) => [...new Set(projects.filter(p => !otherVal || (p[otherField] || '') === otherVal)
+    .map(p => p[field]).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const labs = pickable('pi', 'team', F.client), clients = pickable('team', 'pi', F.lab);
+  if (F.lab && !labs.includes(F.lab)) F.lab = '';
+  if (F.client && !clients.includes(F.client)) F.client = '';
+  fillSelect('f-lab', pickable('pi', 'team', F.client), F.lab, 'All');
+  fillSelect('f-client', pickable('team', 'pi', F.lab), F.client, 'All');
+  const allOf = f => [...new Set(projects.map(f).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  fillSelect('f-owner', allOf(p => p.team_member), F.owner, 'All');
 
   const list = filtered();
   const tile = (label, items, sub) => `<div class="tile"><div class="t-lbl">${label}</div><div class="t-val">${fmtHrs(sum(items, l => l.hours))}h</div><div class="t-sub">${sub}</div></div>`;
@@ -294,17 +307,54 @@ function render() {
 
   document.getElementById('s-entries').textContent = `Entries (${list.length})`;
   document.getElementById('t-entries').innerHTML = list.length ? `<table class="q">
-    <thead><tr><th>Date</th><th>Project</th><th>Client Name · PI / LAB</th><th>Owner</th><th>Type</th><th class="num">Hours</th><th>Note</th></tr></thead>
-    <tbody>${list.map(l => { const p = l.project; return `<tr>
+    <thead><tr><th>Date</th><th>Project</th><th>Client Name · PI / LAB</th><th>Owner</th><th>Type</th><th class="num">Hours</th><th>Note</th><th></th></tr></thead>
+    <tbody>${list.map(l => { const p = l.project; if (l.id === editId) return editRowHTML(l); return `<tr>
       <td class="d">${fmtDate(l.log_date)}</td>
       <td class="proj">${escHTML(p.name || '—')}${p.archived ? ' <span class="arch">(archived)</span>' : ''}</td>
       <td>${escHTML(p.team || '')}${p.pi ? `<span class="sm">${escHTML(p.pi)}</span>` : ''}</td>
       <td>${escHTML(p.team_member || '')}</td>
       <td><span class="badge b-${l.type.toLowerCase()}">${l.type}</span></td>
       <td class="num">${fmtHrs(l.hours)}h</td>
-      <td class="note">${escHTML(l.note || '')}</td></tr>`; }).join('')}</tbody>
-    <tfoot><tr><td colspan="5">${nE(list.length)}</td><td class="num">${fmtHrs(sum(list, l => l.hours))}h</td><td></td></tr></tfoot>
+      <td class="note">${escHTML(l.note || '')}</td>
+      <td class="acts"><button type="button" class="ico" title="Edit entry" aria-label="Edit entry" onclick="startEdit('${l.id}')">${ICON_PENCIL}</button><button type="button" class="ico del" title="Delete entry" aria-label="Delete entry" onclick="deleteEntry('${l.id}')">${ICON_X}</button></td></tr>`; }).join('')}</tbody>
+    <tfoot><tr><td colspan="5">${nE(list.length)}</td><td class="num">${fmtHrs(sum(list, l => l.hours))}h</td><td colspan="2"></td></tr></tfoot>
   </table>` : '<div class="empty">No entries match these filters.</div>';
+}
+
+function editRowHTML(l) {
+  const p = l.project;
+  const keys = `onkeydown="if(event.key==='Enter'){event.preventDefault();saveEdit('${l.id}');}else if(event.key==='Escape'){event.preventDefault();cancelEdit();}"`;
+  return `<tr class="editing">
+    <td><input type="text" id="e-date" value="${fmtDate(l.log_date)}" maxlength="10" oninput="autoFmtDate(this)" style="width:92px;" ${keys}/></td>
+    <td class="proj">${escHTML(p.name || '—')}${p.archived ? ' <span class="arch">(archived)</span>' : ''}</td>
+    <td>${escHTML(p.team || '')}${p.pi ? `<span class="sm">${escHTML(p.pi)}</span>` : ''}</td>
+    <td>${escHTML(p.team_member || '')}</td>
+    <td><select id="e-type">${LOG_TYPES.map(t => `<option${t === l.type ? ' selected' : ''}>${t}</option>`).join('')}</select></td>
+    <td class="num"><input type="number" id="e-hrs" value="${l.hours}" min="0.5" step="0.5" style="width:62px;text-align:right;" ${keys}/></td>
+    <td class="note"><input type="text" id="e-note" value="${escHTML(l.note || '')}" style="width:100%;" ${keys}/></td>
+    <td class="acts"><button class="btn" onclick="saveEdit('${l.id}')">Save</button> <button class="btn" onclick="cancelEdit()">Cancel</button></td></tr>`;
+}
+function startEdit(id) { editId = id; render(); document.getElementById('e-hrs')?.focus(); }
+function cancelEdit() { editId = null; render(); }
+async function saveEdit(id) {
+  const date = toISO(document.getElementById('e-date').value.trim());
+  const hours = parseFloat(document.getElementById('e-hrs').value);
+  if (!date || isNaN(Date.parse(date))) { alert('Please enter a valid date (DD/MM/YYYY).'); return; }
+  if (!(hours > 0)) { alert('Hours must be more than 0.'); return; }
+  const upd = { log_date: date, hours, type: document.getElementById('e-type').value, note: document.getElementById('e-note').value.trim() };
+  const { error } = await db.from('hour_logs').update(upd).eq('id', id);
+  if (error) { alert('Error saving entry: ' + error.message); return; }
+  Object.assign(logs.find(l => l.id === id) || {}, upd);
+  editId = null; render();
+}
+async function deleteEntry(id) {
+  const l = logs.find(x => x.id === id); if (!l) return;
+  if (!confirm(`Delete this entry?\n${fmtDate(l.log_date)} · ${l.project.name || ''} · ${fmtHrs(l.hours)}h ${l.type}`)) return;
+  const { error } = await db.from('hour_logs').delete().eq('id', id);
+  if (error) { alert('Error deleting entry: ' + error.message); return; }
+  logs = logs.filter(x => x.id !== id);
+  if (editId === id) editId = null;
+  render();
 }
 
 // ── CSV: the rows currently shown ──
