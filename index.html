@@ -1378,7 +1378,7 @@ function bankItemHTML(p, k) {
   }
   return `<div class="b-item${k.cancelled_at ? ' cancelled' : ''}">
     <div class="b-line">
-      <span class="b-chip ${STATUS_CHIP[st]}">${st}${st === 'Paid' && k.paid_channel ? ` (${escHTML(k.paid_channel)})` : ''}${st === 'Verified' ? ' ✓' : ''}</span>
+      <span class="b-chip ${STATUS_CHIP[st]}"${dates ? ` title="${dates}"` : ''}>${st}${st === 'Paid' && k.paid_channel ? ` (${escHTML(k.paid_channel)})` : ''}${st === 'Verified' ? ' ✓' : ''}</span>
       ${lbl ? `<span class="lbl">${lbl}</span>` : ''}
       <span class="num">${fmtHrs(k.hours)}h</span>
       ${k.amount_ils != null ? `<span class="num">${fmtILS(k.amount_ils)}</span>` : ''}
@@ -1388,7 +1388,7 @@ function bankItemHTML(p, k) {
         <button type="button" class="b-more" title="More actions" aria-label="More actions" onclick="bankOpen('${pid}','menu','${kid}')">⋯</button>
       </span>
     </div>
-    ${dates || k.note ? `<div class="b-dates">${dates}${dates && k.note ? ' · ' : ''}${escHTML(k.note || '')}</div>` : ''}
+    ${k.note ? `<div class="b-dates">${escHTML(k.note)}</div>` : ''}
     ${sub}
   </div>`;
 }
