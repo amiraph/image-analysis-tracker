@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Image Analysis — Log</title>
+<title>Image Analysis — Time Log</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="dialogs.js?v=1"></script>
 <script>
@@ -127,12 +127,12 @@ html[data-mode="EILAM"] .b-waiting { background: #ede9fe; color: #5b21b6; }
 <body>
 <div id="loading-state">
   <div class="spinner"></div>
-  Loading hour log…
+  Loading time log…
 </div>
 <div id="app" style="display:none;">
   <header>
     <svg width="22" height="22" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
-    <h1>Image Analysis — Log</h1>
+    <h1>Image Analysis — Time Log</h1>
     <span class="version-pill">v2</span>
     <span class="date" id="today-lbl"></span>
     <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
@@ -145,13 +145,13 @@ html[data-mode="EILAM"] .b-waiting { background: #ede9fe; color: #5b21b6; }
         <a class="nav-btn" href="team.html">👥 Team</a>
         <a class="nav-btn" href="quotes.html" data-mode-only="EILAM">🧾 Quotes</a>
         <a class="nav-btn" href="summary.html" data-mode-only="EILAM">📊 Summary</a>
-        <a class="nav-btn active" href="log.html" aria-current="page" data-mode-only="EILAM">🕒 Log</a>
+        <a class="nav-btn active" href="log.html" aria-current="page" data-mode-only="EILAM">🕒 Time Log</a>
       </nav>
     </div>
   </header>
 
   <div class="amir-note" data-mode-only="AMIR">
-    <b>The Log page is part of EILAM mode.</b>
+    <b>The Time Log page is part of EILAM mode.</b>
     <p>Switch to EILAM to see every logged hour in one table.</p>
     <button class="btn" onclick="setViewMode('EILAM')">Switch to EILAM</button>
   </div>

@@ -426,7 +426,7 @@ html[data-mode="EILAM"] .cs-mini-bar-fill.over-fill { background: #f4a5a5; }
         <a href="team.html" style="background:rgba(255,255,255,.15);color:#fff;border:1.5px solid rgba(255,255,255,.3);border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;text-decoration:none;">👥 Team</a>
         <a href="quotes.html" data-mode-only="EILAM" style="background:rgba(255,255,255,.15);color:#fff;border:1.5px solid rgba(255,255,255,.3);border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;text-decoration:none;">🧾 Quotes</a>
         <a href="summary.html" data-mode-only="EILAM" style="background:rgba(255,255,255,.15);color:#fff;border:1.5px solid rgba(255,255,255,.3);border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;text-decoration:none;">📊 Summary</a>
-        <a href="log.html" data-mode-only="EILAM" style="background:rgba(255,255,255,.15);color:#fff;border:1.5px solid rgba(255,255,255,.3);border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;text-decoration:none;">🕒 Log</a>
+        <a href="log.html" data-mode-only="EILAM" style="background:rgba(255,255,255,.15);color:#fff;border:1.5px solid rgba(255,255,255,.3);border-radius:8px;padding:6px 14px;font-size:13px;font-weight:600;text-decoration:none;">🕒 Time Log</a>
       </nav>
       <button class="add-btn" data-mode-only="AMIR" style="margin-left:0;" onclick="openAddModal()">+ Add Project</button>
     </div>
@@ -1181,7 +1181,7 @@ function buildEilamCard(p) {
       </div>
     </div>
     <div class="e-actions">
-      <button class="e-ico${panel==='log'?' active':''}" data-tip="+ Log Hours" aria-label="Log Hours" aria-pressed="${panel==='log'}" onclick="toggleEilamPanel('${p.id}','log')">${ICON_CLOCK}${nLogs ? `<span class="e-cnt">${nLogs}</span>` : ''}</button>
+      <button class="e-ico${panel==='log'?' active':''}" data-tip="Log Hours" aria-label="Log Hours" aria-pressed="${panel==='log'}" onclick="toggleEilamPanel('${p.id}','log')">${ICON_CLOCK}${nLogs ? `<span class="e-cnt">${nLogs}</span>` : ''}</button>
       <button class="e-ico${panel==='comments'?' active':''}" data-tip="Remarks & Comments" aria-label="Remarks and Comments" aria-pressed="${panel==='comments'}" onclick="toggleEilamPanel('${p.id}','comments')">${ICON_CHAT}${nComments ? `<span class="e-cnt">${nComments}</span>` : ''}</button>
       <button class="e-ico${panel==='budget'?' active':''}" data-tip="Budgets" aria-label="Budgets" aria-pressed="${panel==='budget'}" onclick="toggleEilamPanel('${p.id}','budget')">${ICON_DOLLAR}</button>
       <button class="e-ico" data-tip="Edit" aria-label="Edit" onclick="openEditModal('${p.id}')">${ICON_PENCIL}</button>
