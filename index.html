@@ -283,6 +283,12 @@ html[data-mode="EILAM"] .cards-grid { align-items: start; }  /* an open panel mu
 .b-menu button.danger:hover { border-color: var(--red); color: var(--red); }
 .b-more { border: none; background: none; color: var(--muted); font-size: 16px; line-height: 1; padding: 2px 6px; border-radius: 5px; cursor: pointer; }
 .b-more:hover { background: #eef0f6; color: var(--text); }
+.b-list { margin-top: 6px; }
+.b-upload-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex-basis: 100%; }
+.e-row label.b-upload { display: inline-block; text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 500; color: var(--text); }
+.b-file { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; background: #f3f4f6; border-radius: 6px; padding: 3px 4px 3px 8px; }
+.b-file button { border: none; background: none; cursor: pointer; color: var(--muted); font-size: 12px; padding: 0 4px; }
+.b-filemsg { font-size: 11.5px; color: var(--muted); }
 /* ── View mode toggle (AMIR / EILAM) ── */
 .mode-toggle { display: inline-flex; background: rgba(255,255,255,.15); border: 1.5px solid rgba(255,255,255,.35); border-radius: 99px; padding: 2px; }
 .mode-toggle button { background: transparent; border: 0; color: rgba(255,255,255,.8); font: 700 11px/1 'Segoe UI', system-ui, sans-serif; letter-spacing: .06em; padding: 6px 12px; border-radius: 99px; cursor: pointer; }
@@ -1074,7 +1080,10 @@ function eilamCommentsPanelHTML(p) {
 
 // ── Hour bank (Budget panel) ──
 const PAID_CHANNELS = ['E-Log', 'Y-Log'];  // rename here if the labels change
+const QUOTE_BUCKET = 'quotes';             // Supabase Storage bucket for quote documents
 let bankUI = { menu: null, action: null, edit: null };  // open ⋯ menu / step form / edit form (package ids)
+const bankAddOpen = new Set();  // projects whose "Add budget block" form is open
+const bankDraft = {};           // form drafts keyed 'add:<pid>' / 'edit:<kid>' (survive card re-renders)
 
 function pkgStatus(k) {
   if (k.cancelled_at) return 'Cancelled';
@@ -1090,10 +1099,6 @@ const NEXT_STEP = { 'Quote sent': ['approve', 'Mark approved'], 'Approved': ['pa
 
 function unpaidApprovedHrs(p) {
   return (p.packages || []).filter(k => k.kind === 'Quote' && k.approved_at && !k.paid_at && !k.cancelled_at)
-    .reduce((s, k) => s + Number(k.hours || 0), 0);
-}
-function pendingHrs(p) {
-  return (p.packages || []).filter(k => k.kind === 'Quote' && !k.approved_at && !k.cancelled_at)
     .reduce((s, k) => s + Number(k.hours || 0), 0);
 }
 function fmtILS(n) { return '₪' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
@@ -1114,34 +1119,63 @@ function eilamBarHTML(lg, bud, unpaid) {
   </div>`;
 }
 
+// ── Drafts for the add / edit forms ──
+function draftKeyPid(key) {
+  if (key.startsWith('add:')) return key.slice(4);
+  const kid = key.slice(5);
+  return projects.find(p => (p.packages || []).some(k => k.id === kid))?.id;
+}
+function addDraft(pid) {
+  // Sent date starts empty (saved as today) so a prefilled date never shows up as a mismatch with the file
+  return bankDraft[`add:${pid}`] ||= { kind: 'Quote', hours: '', amount: '', quote_no: '', sent: '', note: '', file: null, fileMsg: '', extracted: null };
+}
+function editDraft(k) {
+  return bankDraft[`edit:${k.id}`] ||= { kind: k.kind, hours: String(k.hours ?? ''), amount: k.amount_ils ?? '', quote_no: k.quote_no || '',
+    sent: fromISO(k.sent_at), note: k.note || '', file: null, fileMsg: '', extracted: null };
+}
+function bankDraftSet(key, field, value) { if (bankDraft[key]) bankDraft[key][field] = value; }
+function draftInput(key, d, field, attrs) {
+  return `<input ${attrs} value="${escHTML(d[field] ?? '')}" oninput="bankDraftSet('${key}','${field}',this.value)"/>`;
+}
+// Quote fields + upload control, shared by the add and edit forms
+function quoteFieldsHTML(key, d, existingFile) {
+  const safeKey = key.replace(':', '-');
+  const upload = d.file
+    ? `<span class="b-file">📎 ${escHTML(d.file.name)} <button type="button" title="Remove file" aria-label="Remove file" onclick="bankClearFile('${key}')">✕</button></span>`
+    : `<label class="e-btn b-upload" for="bf-${safeKey}">${existingFile ? 'Replace quote file' : 'Upload quote (PDF / Word)'}</label>
+       <input type="file" id="bf-${safeKey}" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none;" onchange="bankFileChosen('${key}', this)"/>`;
+  return `
+    <label>₪ Amount${draftInput(key, d, 'amount', 'type="number" min="0" step="1" placeholder="3000" style="width:86px;"')}</label>
+    <label>Quote #${draftInput(key, d, 'quote_no', 'type="text" placeholder="019270003" style="width:100px;"')}</label>
+    <label>Sent${draftInput(key, d, 'sent', 'type="text" maxlength="10" placeholder="Today" style="width:96px;"').replace('oninput="bankDraftSet', 'oninput="autoFmtDate(this);bankDraftSet')}</label>
+    <div class="b-upload-row">${upload}${existingFile && !d.file ? `<span class="b-filemsg">Current: ${escHTML(existingFile)}</span>` : ''}${d.fileMsg ? `<span class="b-filemsg">${escHTML(d.fileMsg)}</span>` : ''}</div>`;
+}
+
 function budgetPanelHTML(p) {
-  const lg = loggedHrs(p), bud = approvedBudget(p), pend = pendingHrs(p), unpaid = unpaidApprovedHrs(p);
-  const quotes = (p.packages || []).filter(k => k.kind === 'Quote' && !k.cancelled_at);
-  const ilsApproved = quotes.filter(k => k.approved_at).reduce((s, k) => s + Number(k.amount_ils || 0), 0);
-  const ilsPaid = quotes.filter(k => k.paid_at).reduce((s, k) => s + Number(k.amount_ils || 0), 0);
-  const rem = bud - lg;
+  const id = p.id;
   const list = [...(p.packages || [])].sort((a, b) =>
     (b.sent_at || b.created_at || '').localeCompare(a.sent_at || a.created_at || '') || (b.created_at || '').localeCompare(a.created_at || ''));
-  const id = p.id;
-  return `<div class="e-panel">
-    <div class="b-sum">
-      <span>Approved <b>${fmtHrs(bud)}h</b></span><span>Logged <b>${fmtHrs(lg)}h</b></span>
-      <span class="${rem < 0 ? 'red' : ''}">${rem < 0 ? 'Over by' : 'Remaining'} <b>${fmtHrs(Math.abs(rem))}h</b></span>
-      ${pend > 0 ? `<span>Pending <b>${fmtHrs(pend)}h</b></span>` : ''}
-      ${unpaid > 0 ? `<span style="color:#b45309;">Unpaid <b style="color:#b45309;">${fmtHrs(unpaid)}h</b></span>` : ''}
-      ${ilsApproved || ilsPaid ? `<span>₪ approved <b>${fmtILS(ilsApproved)}</b> · paid <b>${fmtILS(ilsPaid)}</b></span>` : ''}
-    </div>
-    <div class="b-add">
+  let add;
+  if (bankAddOpen.has(id)) {
+    const key = `add:${id}`, d = addDraft(id);
+    add = `<div class="b-add">
       <div class="e-row">
-        <label>Kind<select id="bk-kind-${id}" onchange="bankKindChanged('${id}')"><option value="Quote">Quote</option><option value="Internal">Internal</option></select></label>
-        <label>Hours<input type="number" id="bk-hrs-${id}" min="0.5" step="0.5" placeholder="10" style="width:66px;"/></label>
-        <label class="bk-q-${id}">₪ Amount<input type="number" id="bk-ils-${id}" min="0" step="1" placeholder="1000" style="width:86px;"/></label>
-        <label class="bk-q-${id}">Quote #<input type="text" id="bk-qno-${id}" placeholder="019270003" style="width:100px;"/></label>
-        <label class="bk-q-${id}">Sent<input type="text" id="bk-sent-${id}" value="${todayDDMMYYYY()}" maxlength="10" oninput="autoFmtDate(this)" style="width:96px;"/></label>
-        <button type="button" class="e-btn" onclick="bankAdd('${id}')">Add block</button>
+        <label>Kind<select id="bk-kind-${id}" onchange="bankDraftSet('${key}','kind',this.value);refreshCard('${id}')">
+          <option value="Quote"${d.kind === 'Quote' ? ' selected' : ''}>Quote</option><option value="Internal"${d.kind === 'Internal' ? ' selected' : ''}>Internal</option></select></label>
+        <label>Hours${draftInput(key, d, 'hours', `type="number" id="bk-hrs-${id}" min="0.5" step="0.5" placeholder="10" style="width:66px;"`)}</label>
+        ${d.kind === 'Quote' ? quoteFieldsHTML(key, d, null) : `<label class="grow">Note${draftInput(key, d, 'note', 'type="text" placeholder="What is this allocation for?"')}</label>`}
       </div>
-    </div>
-    ${list.length ? list.map(k => bankItemHTML(p, k)).join('') : '<div class="e-empty">No hour blocks yet.</div>'}
+      <div class="e-row" style="margin-top:8px;">
+        <button type="button" class="e-btn" onclick="bankSubmit('${key}')">Add block</button>
+        <button type="button" class="e-btn" onclick="bankCancelAdd('${id}')">Cancel</button>
+      </div>
+    </div>`;
+  } else {
+    add = `<button type="button" class="e-btn" onclick="bankOpenAdd('${id}')">+ Add budget block</button>`;
+  }
+  return `<div class="e-panel">
+    ${add}
+    <div class="b-list">${list.length ? list.map(k => bankItemHTML(p, k)).join('') : '<div class="e-empty">No budget blocks yet.</div>'}</div>
   </div>`;
 }
 
@@ -1169,15 +1203,17 @@ function bankItemHTML(p, k) {
       <button type="button" class="e-btn" onclick="bankCloseUI('${pid}')">Cancel</button>
     </div>`;
   } else if (bankUI.edit === kid) {
-    sub = `<div class="b-sub e-row">
-      <label>Hours<input type="number" id="be-hrs-${kid}" value="${k.hours}" min="0.5" step="0.5" style="width:66px;"/></label>
-      ${k.kind === 'Quote' ? `
-      <label>₪ Amount<input type="number" id="be-ils-${kid}" value="${k.amount_ils ?? ''}" min="0" step="1" style="width:86px;"/></label>
-      <label>Quote #<input type="text" id="be-qno-${kid}" value="${escHTML(k.quote_no || '')}" style="width:100px;"/></label>
-      <label>Sent<input type="text" id="be-sent-${kid}" value="${fromISO(k.sent_at)}" maxlength="10" oninput="autoFmtDate(this)" style="width:96px;"/></label>` : ''}
-      <label class="grow">Note<input type="text" id="be-note-${kid}" value="${escHTML(k.note || '')}"/></label>
-      <button type="button" class="e-btn" onclick="bankSaveEdit('${pid}','${kid}')">Save</button>
-      <button type="button" class="e-btn" onclick="bankCloseUI('${pid}')">Cancel</button>
+    const key = `edit:${kid}`, d = editDraft(k);
+    sub = `<div class="b-sub">
+      <div class="e-row">
+        <label>Hours${draftInput(key, d, 'hours', `type="number" id="be-hrs-${kid}" min="0.5" step="0.5" style="width:66px;"`)}</label>
+        ${k.kind === 'Quote' ? quoteFieldsHTML(key, d, k.quote_file_name) : ''}
+        <label class="grow">Note${draftInput(key, d, 'note', 'type="text"')}</label>
+      </div>
+      <div class="e-row" style="margin-top:8px;">
+        <button type="button" class="e-btn" onclick="bankSubmit('${key}')">Save</button>
+        <button type="button" class="e-btn" onclick="bankCloseUI('${pid}')">Cancel</button>
+      </div>
     </div>`;
   } else if (bankUI.menu === kid) {
     const canUndo = k.cancelled_at || k.verified_at || k.paid_at || k.approved_at;
@@ -1191,9 +1227,10 @@ function bankItemHTML(p, k) {
   return `<div class="b-item${k.cancelled_at ? ' cancelled' : ''}">
     <div class="b-line">
       <span class="b-chip ${STATUS_CHIP[st]}">${st}${st === 'Paid' && k.paid_channel ? ` (${escHTML(k.paid_channel)})` : ''}${st === 'Verified' ? ' ✓' : ''}</span>
-      <span class="lbl">${lbl}</span>
+      ${lbl ? `<span class="lbl">${lbl}</span>` : ''}
       <span class="num">${fmtHrs(k.hours)}h</span>
       ${k.amount_ils != null ? `<span class="num">${fmtILS(k.amount_ils)}</span>` : ''}
+      ${k.quote_file_path ? `<button type="button" class="b-more" title="Open quote file: ${escHTML(k.quote_file_name || '')}" aria-label="Open quote file" onclick="bankOpenFile('${pid}','${kid}')">📎</button>` : ''}
       <span class="acts">
         ${next ? `<button type="button" class="e-btn" style="padding:3px 9px;font-size:11.5px;" onclick="bankOpen('${pid}','action','${kid}','${next[0]}')">${next[1]}</button>` : ''}
         <button type="button" class="b-more" title="More actions" aria-label="More actions" onclick="bankOpen('${pid}','menu','${kid}')">⋯</button>
@@ -1204,12 +1241,11 @@ function bankItemHTML(p, k) {
   </div>`;
 }
 
-function bankKindChanged(pid) {
-  const quote = document.getElementById(`bk-kind-${pid}`).value === 'Quote';
-  document.querySelectorAll(`.bk-q-${pid}`).forEach(el => el.style.display = quote ? '' : 'none');
-}
+function bankOpenAdd(pid) { bankAddOpen.add(pid); refreshCard(pid, `bk-hrs-${pid}`); }
+function bankCancelAdd(pid) { bankAddOpen.delete(pid); delete bankDraft[`add:${pid}`]; refreshCard(pid); }
 function bankOpen(pid, what, kid, step) {
   const same = what === 'menu' ? bankUI.menu === kid : what === 'edit' ? bankUI.edit === kid : (bankUI.action && bankUI.action.id === kid && bankUI.action.step === step);
+  if (bankUI.edit) delete bankDraft[`edit:${bankUI.edit}`];
   bankUI = { menu: null, action: null, edit: null };
   if (!same) {
     if (what === 'menu') bankUI.menu = kid;
@@ -1218,7 +1254,137 @@ function bankOpen(pid, what, kid, step) {
   }
   refreshCard(pid, bankUI.action ? `bs-date-${kid}` : bankUI.edit ? `be-hrs-${kid}` : null);
 }
-function bankCloseUI(pid) { bankUI = { menu: null, action: null, edit: null }; refreshCard(pid); }
+function bankCloseUI(pid) {
+  if (bankUI.edit) delete bankDraft[`edit:${bankUI.edit}`];
+  bankUI = { menu: null, action: null, edit: null };
+  refreshCard(pid);
+}
+
+// ── Quote document: read text in the browser and pull out quote no., hours, amount, date ──
+const scriptLoads = {};
+function loadScript(src) {
+  return scriptLoads[src] ||= new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = src; s.onload = res;
+    s.onerror = () => { delete scriptLoads[src]; rej(new Error('Could not load ' + src)); };
+    document.head.appendChild(s);
+  });
+}
+async function quoteTextLines(file) {
+  const name = file.name.toLowerCase();
+  if (name.endsWith('.pdf') || file.type === 'application/pdf') {
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+    const lines = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const items = (await (await pdf.getPage(i)).getTextContent()).items.filter(it => it.str && it.str.trim());
+      // Group text runs into visual lines by their baseline (y), then order left → right
+      const rows = [];
+      for (const it of items) {
+        const y = it.transform[5], x = it.transform[4];
+        let row = rows.find(r => Math.abs(r.y - y) < 2.5);
+        if (!row) rows.push(row = { y, parts: [] });
+        row.parts.push({ x, s: it.str });
+      }
+      rows.sort((a, b) => b.y - a.y).forEach(r => lines.push(r.parts.sort((a, b) => a.x - b.x).map(q => q.s).join(' ').replace(/\s+/g, ' ').trim()));
+    }
+    return lines;
+  }
+  if (name.endsWith('.docx')) {
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js');
+    const { value } = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+    return value.split(/\n+/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  }
+  return [];
+}
+const MONTHS = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+function parseQuote(lines, fileName) {
+  const text = lines.join('\n');
+  const num = s => parseFloat(String(s).replace(/,/g, ''));
+  const out = { quote_no: null, hours: null, amount: null, sent: null, client: null };
+  const q = text.match(/Quotation\s*#\s*([A-Za-z0-9-]+)/i) || text.match(/Quote\s*(?:No\.?|Number|#)\s*[:#]?\s*([A-Za-z0-9-]+)/i) || fileName.match(/^(\d{5,})[_\s-]/);
+  if (q) out.quote_no = q[1];
+  const dm = text.match(new RegExp(`\\b(${MONTHS.join('|')})\\s+(\\d{1,2}),\\s*(\\d{4})\\b`, 'i'));
+  if (dm) out.sent = `${String(dm[2]).padStart(2, '0')}/${String(MONTHS.indexOf(dm[1].toLowerCase()) + 1).padStart(2, '0')}/${dm[3]}`;
+  // Service rows: "<#> <service> <qty> <price> <total>" — qty is hours
+  let hours = 0, rows = 0;
+  for (const l of lines) {
+    const m = l.match(/^\d+\s+(.+?)\s+(\d+(?:\.\d+)?)\s+([\d,]+(?:\.\d+)?)\s+([\d,]+(?:\.\d+)?)$/);
+    if (m && !/^total/i.test(m[1])) { hours += num(m[2]); rows++; }
+  }
+  if (rows) out.hours = hours;
+  const totals = [...text.matchAll(/^\s*Total\s*:?\s*([\d,]+(?:\.\d+)?)\s*$/gim)];
+  if (totals.length) out.amount = num(totals[totals.length - 1][1]);
+  const pi = lines.findIndex(l => /^Prepared for:?$/i.test(l));
+  if (pi >= 0 && lines[pi + 1]) out.client = lines[pi + 1];
+  return (out.quote_no || out.hours != null || out.amount != null) ? out : null;
+}
+
+// Typed vs extracted: returns [{field, label, typed, doc}] for fields where both exist and differ
+const QUOTE_FIELDS = [['hours', 'Hours'], ['amount', '₪ Amount'], ['quote_no', 'Quote #'], ['sent', 'Sent date']];
+function quoteConflicts(d, ext) {
+  const same = (f, a, b) => (f === 'hours' || f === 'amount') ? Math.abs(parseFloat(a) - parseFloat(b)) < 1e-9 : String(a).trim() === String(b).trim();
+  return QUOTE_FIELDS.filter(([f]) => ext[f] != null && String(d[f] ?? '').trim() !== '' && !same(f, d[f], ext[f]))
+    .map(([f, label]) => ({ field: f, label, typed: String(d[f]), doc: String(ext[f]) }));
+}
+// Modal that lists mismatches and lets the user pick a value per field. Resolves to {field: 'doc'|'typed'} or null.
+function askQuoteConflicts(conflicts) {
+  return new Promise(resolve => {
+    const ov = document.createElement('div');
+    ov.className = 'overlay open'; ov.style.zIndex = 400;
+    ov.innerHTML = `<div class="modal" style="width:460px;">
+      <h3>The quote file doesn't match what you typed</h3>
+      <p style="font-size:13px;color:var(--muted);margin:0 0 12px;">Choose which value to keep for each field.</p>
+      <table class="e-table" style="font-size:13px;"><tbody>
+        <tr><td></td><td style="color:var(--muted);">You typed</td><td style="color:var(--muted);">In the quote file</td></tr>
+        ${conflicts.map((c, i) => `<tr><td><b>${c.label}</b></td>
+          <td><label><input type="radio" name="qc${i}" value="typed"> ${escHTML(c.typed)}</label></td>
+          <td><label><input type="radio" name="qc${i}" value="doc" checked> ${escHTML(c.doc)}</label></td></tr>`).join('')}
+      </tbody></table>
+      <div class="modal-btns"><button type="button" class="btn-cancel" data-a="cancel">Cancel</button><button type="button" class="btn-save" data-a="ok">Apply</button></div>
+    </div>`;
+    ov.addEventListener('click', e => {
+      const a = e.target.dataset && e.target.dataset.a;
+      if (!a) return;
+      const res = a === 'ok' ? Object.fromEntries(conflicts.map((c, i) => [c.field, ov.querySelector(`input[name=qc${i}]:checked`).value])) : null;
+      ov.remove(); resolve(res);
+    });
+    document.body.appendChild(ov);
+  });
+}
+async function bankFileChosen(key, input) {
+  const d = bankDraft[key], file = input.files && input.files[0];
+  if (!d || !file) return;
+  const pid = draftKeyPid(key);
+  d.file = file; d.extracted = null; d.fileMsg = 'Reading the quote…';
+  refreshCard(pid);
+  let ext = null;
+  try { ext = parseQuote(await quoteTextLines(file), file.name); } catch (e) { console.warn('Quote extraction failed', e); }
+  if (!ext) { d.fileMsg = "Couldn't read details from this file. Fill them in manually."; refreshCard(pid); return; }
+  d.extracted = ext;
+  const conflicts = quoteConflicts(d, ext);
+  const choice = conflicts.length ? await askQuoteConflicts(conflicts) : {};
+  for (const [f] of QUOTE_FIELDS) {
+    if (ext[f] == null) continue;
+    const empty = String(d[f] ?? '').trim() === '';
+    if (empty || (choice && choice[f] === 'doc')) d[f] = String(ext[f]);
+  }
+  d.fileMsg = 'Read from file: ' + [ext.quote_no && `#${ext.quote_no}`, ext.hours != null && `${fmtHrs(ext.hours)}h`, ext.amount != null && fmtILS(ext.amount), ext.sent, ext.client].filter(Boolean).join(' · ');
+  refreshCard(pid);
+}
+function bankClearFile(key) {
+  const d = bankDraft[key]; if (!d) return;
+  d.file = null; d.extracted = null; d.fileMsg = '';
+  refreshCard(draftKeyPid(key));
+}
+async function bankOpenFile(pid, kid) {
+  const k = projects.find(x => x.id === pid)?.packages.find(x => x.id === kid);
+  if (!k?.quote_file_path) return;
+  const w = window.open('', '_blank');  // opened inside the click so pop-up blockers allow it
+  const { data, error } = await db.storage.from(QUOTE_BUCKET).createSignedUrl(k.quote_file_path, 600);
+  if (error || !data) { if (w) w.close(); alert('Could not open the file: ' + (error?.message || 'unknown error')); return; }
+  if (w) w.location.href = data.signedUrl; else window.location.href = data.signedUrl;
+}
 
 async function bankWrite(promise) {
   const { error } = await promise;
@@ -1227,21 +1393,50 @@ async function bankWrite(promise) {
   await loadData(); render();
   return true;
 }
-async function bankAdd(pid) {
-  const kind  = document.getElementById(`bk-kind-${pid}`).value;
-  const hours = parseFloat(document.getElementById(`bk-hrs-${pid}`).value);
+// Save the add form ('add:<pid>') or an edit form ('edit:<kid>')
+async function bankSubmit(key) {
+  const d = bankDraft[key]; if (!d) return;
+  const isAdd = key.startsWith('add:');
+  const pid = draftKeyPid(key);
+  const kid = isAdd ? null : key.slice(5);
+  const hours = parseFloat(d.hours);
   if (!(hours > 0)) { alert('Enter the number of hours.'); return; }
-  const row = { project_id: pid, kind, hours };
-  if (kind === 'Quote') {
-    const ils = document.getElementById(`bk-ils-${pid}`).value;
-    const sentRaw = document.getElementById(`bk-sent-${pid}`).value.trim();
-    const sent = sentRaw ? toISO(sentRaw) : null;
-    if (sentRaw && !sent) { alert('Enter the sent date as DD/MM/YYYY.'); return; }
-    row.amount_ils = ils === '' ? null : parseFloat(ils);
-    row.quote_no = document.getElementById(`bk-qno-${pid}`).value.trim() || null;
-    row.sent_at = sent || localISODate();
+  const row = { hours, note: String(d.note || '').trim() || null };
+  if (d.kind === 'Quote') {
+    // Re-check against the uploaded file in case fields were edited after the upload
+    if (d.extracted) {
+      const conflicts = quoteConflicts(d, d.extracted);
+      if (conflicts.length) {
+        const choice = await askQuoteConflicts(conflicts);
+        if (!choice) return;
+        conflicts.forEach(c => { if (choice[c.field] === 'doc') d[c.field] = c.doc; });
+        refreshCard(pid);
+      }
+    }
+    const sentRaw = String(d.sent || '').trim();
+    if (sentRaw && !toISO(sentRaw)) { alert('Enter the sent date as DD/MM/YYYY.'); return; }
+    row.hours = parseFloat(d.hours);
+    row.amount_ils = String(d.amount ?? '').trim() === '' ? null : parseFloat(d.amount);
+    row.quote_no = String(d.quote_no || '').trim() || null;
+    row.sent_at = sentRaw ? toISO(sentRaw) : (isAdd ? localISODate() : null);
+    if (d.file) {
+      const path = `${pid}/${Date.now()}-${d.file.name.replace(/[^\w.\-]+/g, '_')}`;
+      const { error: upErr } = await db.storage.from(QUOTE_BUCKET).upload(path, d.file, { contentType: d.file.type || undefined });
+      if (upErr) { alert('Error uploading the file: ' + upErr.message); return; }
+      row.quote_file_path = path; row.quote_file_name = d.file.name;
+    }
   }
-  await bankWrite(db.from('hour_packages').insert(row));
+  if (isAdd) {
+    row.project_id = pid; row.kind = d.kind;
+    if (!(await bankWrite(db.from('hour_packages').insert(row)))) return;
+    bankAddOpen.delete(pid); delete bankDraft[key];
+  } else {
+    const old = projects.find(x => x.id === pid)?.packages.find(x => x.id === kid);
+    if (!(await bankWrite(db.from('hour_packages').update(row).eq('id', kid)))) return;
+    delete bankDraft[key];
+    if (row.quote_file_path && old?.quote_file_path) db.storage.from(QUOTE_BUCKET).remove([old.quote_file_path]);
+  }
+  refreshCard(pid);
 }
 async function bankConfirmStep(pid, kid) {
   const step = bankUI.action?.step;
@@ -1261,24 +1456,12 @@ async function bankUndo(pid, kid) {
     : k.paid_at ? { paid_at: null, paid_channel: null } : { approved_at: null };
   await bankWrite(db.from('hour_packages').update(upd).eq('id', kid));
 }
-async function bankSaveEdit(pid, kid) {
-  const k = projects.find(x => x.id === pid)?.packages.find(x => x.id === kid);
-  const hours = parseFloat(document.getElementById(`be-hrs-${kid}`).value);
-  if (!(hours > 0)) { alert('Hours must be greater than 0.'); return; }
-  const upd = { hours, note: document.getElementById(`be-note-${kid}`).value.trim() || null };
-  if (k?.kind === 'Quote') {
-    const ils = document.getElementById(`be-ils-${kid}`).value;
-    const sentRaw = document.getElementById(`be-sent-${kid}`).value.trim();
-    if (sentRaw && !toISO(sentRaw)) { alert('Enter the sent date as DD/MM/YYYY.'); return; }
-    upd.amount_ils = ils === '' ? null : parseFloat(ils);
-    upd.quote_no = document.getElementById(`be-qno-${kid}`).value.trim() || null;
-    upd.sent_at = sentRaw ? toISO(sentRaw) : null;
-  }
-  await bankWrite(db.from('hour_packages').update(upd).eq('id', kid));
-}
 async function bankDelete(pid, kid) {
-  if (!confirm('Delete this hour block permanently? To keep a rejected quote in the history, use "Cancel quote" instead.')) return;
-  await bankWrite(db.from('hour_packages').delete().eq('id', kid));
+  if (!confirm('Delete this budget block permanently? To keep a rejected quote in the history, use "Cancel quote" instead.')) return;
+  const k = projects.find(x => x.id === pid)?.packages.find(x => x.id === kid);
+  if (await bankWrite(db.from('hour_packages').delete().eq('id', kid)) && k?.quote_file_path) {
+    db.storage.from(QUOTE_BUCKET).remove([k.quote_file_path]);
+  }
 }
 
 // Rebuild one card in place (keeps scroll position and the rest of the grid untouched)
