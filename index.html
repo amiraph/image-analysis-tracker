@@ -1816,6 +1816,11 @@ async function deleteComment(pid, cid) {
 
 // ── Archive / unarchive ──
 async function setArchived(id, val) {
+  // Archiving asks first (both modes); unarchiving is harmless and goes straight through
+  if (val) {
+    const p = projects.find(x => x.id === id);
+    if (!confirm(`Archive "${p?.name || 'this project'}"?\n\nIt will move to the archive (tick "Show archived" to see it again).`)) return;
+  }
   const { error } = await db.from('projects').update({ archived: val }).eq('id', id);
   if (error) { alert('Error: ' + error.message); return; }
   await loadData(); render();
