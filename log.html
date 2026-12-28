@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Image Analysis — Log</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// View mode is applied before first paint so mode-scoped CSS never flashes.
+(function(){var m='AMIR';try{m=localStorage.getItem('ia-view-mode')||m;}catch(e){}if(m!=='AMIR'&&m!=='EILAM')m='AMIR';document.documentElement.dataset.mode=m;})();
+</script>
+<style>
+:root {
+  --bg: #f0f2f8; --card: #fff; --border: #e0e4f0; --text: #111827; --muted: #6b7280;
+  --accent: #4f46e5; --green: #16a34a; --green-light: #dcfce7; --red: #dc2626;
+  --red-light: #fee2e2; --amber: #d97706; --amber-light: #fef3c7;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+html[data-mode="AMIR"] [data-mode-only="EILAM"], html[data-mode="EILAM"] [data-mode-only="AMIR"] { display: none !important; }
+
+#loading-state { text-align: center; padding: 80px 32px; color: var(--muted); font-size: 16px; }
+#loading-state .spinner { width: 36px; height: 36px; border: 3px solid #e0e4f0; border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 16px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+header { background: var(--accent); padding: 0 32px; display: flex; align-items: center; gap: 16px; height: 56px; position: sticky; top: 0; z-index: 200; }
+header h1 { font-size: 17px; font-weight: 700; color: #fff; }
+.version-pill { background: rgba(255,255,255,.2); color: #fff; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 99px; letter-spacing: .05em; }
+header .date { color: rgba(255,255,255,.65); font-size: 12px; }
+.nav-btn { background: rgba(255,255,255,.15); color: #fff; border: 1.5px solid rgba(255,255,255,.3); border-radius: 8px; padding: 6px 14px; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.nav-btn:hover { background: rgba(255,255,255,.25); }
+.nav-btn.active { background: rgba(255,255,255,.3); border-color: rgba(255,255,255,.6); }
+.mode-toggle { display: inline-flex; background: rgba(255,255,255,.15); border: 1.5px solid rgba(255,255,255,.35); border-radius: 99px; padding: 2px; }
+.mode-toggle button { background: transparent; border: 0; color: rgba(255,255,255,.8); font: 700 11px/1 'Segoe UI', system-ui, sans-serif; letter-spacing: .06em; padding: 6px 12px; border-radius: 99px; cursor: pointer; }
+.mode-toggle button:hover { color: #fff; }
+.mode-toggle button[aria-pressed="true"] { background: #fff; color: var(--accent); }
+.mode-toggle button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+main { padding: 20px 32px 48px; max-width: 1600px; }
+.amir-note { margin: 60px auto; max-width: 460px; text-align: center; background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 28px; }
+.amir-note p { color: var(--muted); margin: 8px 0 16px; }
+
+/* Summary tiles (follow the current filters) */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.tile { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.tile .t-lbl { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.tile .t-val { font-size: 20px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.tile .t-sub { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Filters */
+.filters { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px; }
+.f-row { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
+.f-row label { display: flex; flex-direction: column; gap: 3px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.f-row input, .f-row select { border: 1.5px solid var(--border); border-radius: 7px; padding: 6px 8px; font-size: 13px; font-family: inherit; background: #fafbfc; color: var(--text); }
+.f-row input:focus, .f-row select:focus { outline: none; border-color: var(--accent); background: #fff; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-toggle { border: 1.5px solid var(--border); background: #fff; border-radius: 99px; padding: 4px 11px; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.chip-toggle[aria-pressed="true"] { border-color: var(--accent); background: #eef0ff; color: var(--accent); }
+.btn { border: 1.5px solid var(--border); border-radius: 7px; padding: 6px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer; background: #fafbfc; color: var(--text); white-space: nowrap; font-family: inherit; }
+.btn:hover { background: #fff; border-color: var(--accent); }
+.f-note { font-size: 12px; color: var(--amber); }
+
+/* Tables */
+.sec { display: flex; align-items: center; gap: 10px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 18px 0 8px; }
+.sec::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.tbl-wrap { background: #fff; border: 1px solid var(--border); border-radius: 12px; overflow-x: auto; }
+table.q { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.q th { text-align: left; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 9px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; background: #fafbff; }
+table.q td { padding: 8px 8px; border-bottom: 1px solid #f3f4f6; vertical-align: middle; }
+table.q td .sm { display: block; font-size: 11px; color: var(--muted); }
+table.q tr:last-child td { border-bottom: none; }
+table.q td.num, table.q th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.q td.d { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+table.q td.proj { font-weight: 600; min-width: 160px; }
+table.q td.proj .arch { font-weight: 400; font-size: 11px; color: var(--muted); }
+table.q tfoot td { font-weight: 700; background: #fafbff; border-top: 1px solid var(--border); }
+table.q tr.sub td { background: #fafbfc; }
+table.q tr.cancelled td:not(.acts) { color: var(--muted); }
+.empty { padding: 14px; color: var(--muted); font-style: italic; font-size: 13px; }
+/* Hour-type badges, same colours as the log lists on the Projects page */
+.badge { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+.b-dev { background: #dbeafe; color: #1e40af; }
+.b-run { background: #ffedd5; color: #c2410c; }
+.b-training { background: #d1fae5; color: #047857; }
+table.q td.note { min-width: 220px; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* ── EILAM theme: neutral grey header (also signals the mode) + one soft pastel palette ── */
+html[data-mode="EILAM"] header { background: #dfe3ea; border-bottom: 1px solid #cbd1db; }
+html[data-mode="EILAM"] header h1 { color: #1f2937; }
+html[data-mode="EILAM"] header .date { color: #4b5563; }
+html[data-mode="EILAM"] header svg { stroke: #4b5563; }
+html[data-mode="EILAM"] header h1 + span { background: #eef0f4 !important; color: #475569 !important; }
+/* Page links as a second toggle, same rule as the mode toggle: white + raised = selected */
+.page-tabs { display: contents; }  /* AMIR: links stay as they were */
+html[data-mode="EILAM"] .page-tabs { display: inline-flex; background: #d0d5de; border: 1.5px solid #c2c8d3; border-radius: 99px; padding: 2px; gap: 2px; }
+html[data-mode="EILAM"] .page-tabs a { background: transparent !important; border: 0 !important; color: #4b5563 !important;
+  border-radius: 99px !important; padding: 5px 12px !important; font-size: 12.5px !important; box-shadow: none; }
+html[data-mode="EILAM"] .page-tabs a:hover { color: #111827 !important; }
+html[data-mode="EILAM"] .page-tabs a[aria-current="page"] { background: #fff !important; color: #111827 !important; box-shadow: 0 1px 2px rgba(17,24,39,.1); }
+html[data-mode="EILAM"] .page-tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Narrow screens: keep header text on one line; the date gives way first */
+html[data-mode="EILAM"] .page-tabs a, html[data-mode="EILAM"] header h1 { white-space: nowrap; }
+@media (max-width: 1240px) { html[data-mode="EILAM"] header .date { display: none; } }
+/* + Add Project is an action, not a choice: soft purple fill */
+html[data-mode="EILAM"] header .add-btn { background: #ede9fe !important; color: #4c1d95 !important; border-color: #ddd6fe !important; }
+html[data-mode="EILAM"] header .add-btn:hover { background: #e4dcfd !important; border-color: #c4b5fd !important; }
+html[data-mode="EILAM"] .mode-toggle { background: #d0d5de; border-color: #c2c8d3; }
+html[data-mode="EILAM"] .mode-toggle button { color: #4b5563; }
+html[data-mode="EILAM"] .mode-toggle button:hover { color: #111827; }
+html[data-mode="EILAM"] .mode-toggle button[aria-pressed="true"] { background: #fff; color: #111827; box-shadow: 0 1px 2px rgba(17,24,39,.1); }
+html[data-mode="EILAM"] .mode-toggle button:focus-visible { outline-color: var(--accent); }
+/* Status: Running = soft blue, Waiting = soft lavender (distinct, not warning colours) */
+html[data-mode="EILAM"] .b-running { background: #dbeafe; color: #1e40af; }
+html[data-mode="EILAM"] .b-waiting { background: #ede9fe; color: #5b21b6; }
+</style>
+</head>
+<body>
+<div id="loading-state">
+  <div class="spinner"></div>
+  Loading hour log…
+</div>
+<div id="app" style="display:none;">
+  <header>
+    <svg width="22" height="22" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+    <h1>Image Analysis — Log</h1>
+    <span class="version-pill">v2</span>
+    <span class="date" id="today-lbl"></span>
+    <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
+      <div class="mode-toggle" role="group" aria-label="View mode">
+        <button type="button" data-mode-btn="AMIR" onclick="setViewMode('AMIR')">AMIR</button>
+        <button type="button" data-mode-btn="EILAM" onclick="setViewMode('EILAM')">EILAM</button>
+      </div>
+      <nav class="page-tabs" aria-label="Pages">
+        <a class="nav-btn" href="index.html">📋 Projects</a>
+        <a class="nav-btn" href="team.html">👥 Team</a>
+        <a class="nav-btn" href="quotes.html" data-mode-only="EILAM">🧾 Quotes</a>
+        <a class="nav-btn" href="summary.html" data-mode-only="EILAM">📊 Summary</a>
+        <a class="nav-btn active" href="log.html" aria-current="page" data-mode-only="EILAM">🕒 Log</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="amir-note" data-mode-only="AMIR">
+    <b>The Log page is part of EILAM mode.</b>
+    <p>Switch to EILAM to see every logged hour in one table.</p>
+    <button class="btn" onclick="setViewMode('EILAM')">Switch to EILAM</button>
+  </div>
+
+  <main data-mode-only="EILAM">
+    <div class="tiles" id="tiles"></div>
+
+    <div class="filters">
+      <div class="f-row">
+        <label>Type<div class="chips" id="f-types"></div></label>
+      </div>
+      <div class="f-row">
+        <label>Period
+          <select id="f-preset" onchange="applyPreset(this.value)">
+            <option value="">Custom</option><option value="all">All time</option>
+            <option value="this-month">This month</option><option value="last-month">Last month</option>
+            <option value="this-year">This year (from 1 Oct)</option><option value="last-year">Last year (from 1 Oct)</option>
+          </select></label>
+        <label>From<input type="text" id="f-from" placeholder="DD/MM/YYYY" maxlength="10" style="width:106px;" oninput="autoFmtDate(this)" onchange="setRange()"/></label>
+        <label>To<input type="text" id="f-to" placeholder="DD/MM/YYYY" maxlength="10" style="width:106px;" oninput="autoFmtDate(this)" onchange="setRange()"/></label>
+      </div>
+      <div class="f-row">
+        <label>PI / LAB / Dept. / Company<select id="f-lab" onchange="setFilter('lab', this.value)"></select></label>
+        <label>Client Name<select id="f-client" onchange="setFilter('client', this.value)"></select></label>
+        <label>Owner<select id="f-owner" onchange="setFilter('owner', this.value)"></select></label>
+        <label>Project<select id="f-project" onchange="setFilter('project', this.value)"></select></label>
+        <label>Search<input type="text" id="f-search" placeholder="Project, client, PI, note" style="width:200px;" oninput="setFilter('search', this.value)"/></label>
+        <span style="margin-left:auto;display:flex;gap:8px;">
+          <button class="btn" onclick="resetFilters()">Reset filters</button>
+          <button class="btn" onclick="exportCSV()">Export CSV</button>
+        </span>
+      </div>
+    </div>
+
+    <div class="sec" id="s-entries">Entries</div>
+    <div class="tbl-wrap" id="t-entries"></div>
+  </main>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://yyaqudqtykzyurzpamgr.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_A0Plsj0wLNewDlKdw6n9QQ_TnhgPAPu';
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+
+const LOG_TYPES = ['Dev', 'Run', 'Training'];
+const DEFAULT_FILTERS = { types: [...LOG_TYPES], preset: 'all', from: '', to: '', lab: '', client: '', owner: '', project: '', search: '' };
+
+let projects = [], logs = [];
+let F = loadFilters();
+
+// ── Helpers ──
+function escHTML(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function fmtDate(iso) { if (!iso) return '—'; const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; }
+function toISO(ddmmyyyy) { const p = String(ddmmyyyy || '').split('/'); if (p.length !== 3 || p[2].length !== 4) return null; return `${p[2]}-${p[1].padStart(2, '0')}-${p[0].padStart(2, '0')}`; }
+function isoOf(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function localISODate() { return isoOf(new Date()); }
+function autoFmtDate(input) { let v = input.value.replace(/\D/g, ''); if (v.length > 2) v = v.slice(0, 2) + '/' + v.slice(2); if (v.length > 5) v = v.slice(0, 5) + '/' + v.slice(5); input.value = v.slice(0, 10); }
+function fmtHrs(h) { return String(+Number(h || 0).toFixed(1)); }
+function fmtILS(n) { return '₪' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
+
+const sum = (arr, f) => arr.reduce((s, x) => s + (Number(f(x)) || 0), 0);
+
+function loadFilters() {
+  try { return { ...DEFAULT_FILTERS, ...JSON.parse(localStorage.getItem('ia-log-filters') || '{}') }; }
+  catch (e) { return { ...DEFAULT_FILTERS }; }
+}
+function saveFilters() { try { localStorage.setItem('ia-log-filters', JSON.stringify(F)); } catch (e) {} }
+
+// ── Data ──
+async function loadData() {
+  const [{ data: projs, error: pe }, { data: lg, error: le }] = await Promise.all([
+    db.from('projects').select('id,name,team,pi,team_member,archived'),
+    db.from('hour_logs').select('id,project_id,log_date,hours,type,note,created_at')
+  ]);
+  if (pe) throw pe; if (le) throw le;
+  projects = projs || [];
+  const byId = Object.fromEntries(projects.map(p => [p.id, p]));
+  logs = (lg || []).map(l => ({ ...l, type: LOG_TYPES.includes(l.type) ? l.type : 'Dev', project: byId[l.project_id] || {} }));
+}
+
+// ── Filtering ──
+function filtered() {
+  const from = F.from ? toISO(F.from) : null, to = F.to ? toISO(F.to) : null;
+  const q = F.search.trim().toLowerCase();
+  return logs.filter(l => {
+    if (!F.types.includes(l.type)) return false;
+    if ((from && l.log_date < from) || (to && l.log_date > to)) return false;
+    if (F.lab && (l.project.pi || '') !== F.lab) return false;
+    if (F.client && (l.project.team || '') !== F.client) return false;
+    if (F.owner && (l.project.team_member || '') !== F.owner) return false;
+    if (F.project && l.project_id !== F.project) return false;
+    if (q && ![l.project.name, l.project.team, l.project.pi, l.project.team_member, l.note].some(v => String(v || '').toLowerCase().includes(q))) return false;
+    return true;
+  }).sort((a, b) => b.log_date.localeCompare(a.log_date) || (b.created_at || '').localeCompare(a.created_at || ''));
+}
+function setFilter(key, val) { F[key] = val; saveFilters(); render(); }
+function toggleType(t) { F.types = F.types.includes(t) ? F.types.filter(x => x !== t) : [...F.types, t]; saveFilters(); render(); }
+function setRange() {
+  F.from = document.getElementById('f-from').value.trim();
+  F.to = document.getElementById('f-to').value.trim();
+  F.preset = '';
+  saveFilters(); render();
+}
+const FISCAL_YEAR_START_MONTH = 9;  // 0-based: the year runs 1 October → 30 September
+function applyPreset(v) {
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth();
+  const fyStart = m >= FISCAL_YEAR_START_MONTH ? y : y - 1;  // calendar year in which the current fiscal year began
+  const range = {
+    'all': [null, null],
+    'this-month': [new Date(y, m, 1), new Date(y, m + 1, 0)],
+    'last-month': [new Date(y, m - 1, 1), new Date(y, m, 0)],
+    'this-year': [new Date(fyStart, FISCAL_YEAR_START_MONTH, 1), new Date(fyStart + 1, FISCAL_YEAR_START_MONTH, 0)],
+    'last-year': [new Date(fyStart - 1, FISCAL_YEAR_START_MONTH, 1), new Date(fyStart, FISCAL_YEAR_START_MONTH, 0)],
+  }[v];
+  F.preset = v;
+  if (range) { F.from = range[0] ? fmtDate(isoOf(range[0])) : ''; F.to = range[1] ? fmtDate(isoOf(range[1])) : ''; }
+  saveFilters(); render();
+}
+function resetFilters() { F = { ...DEFAULT_FILTERS, types: [...LOG_TYPES] }; saveFilters(); render(); }
+
+// ── Render ──
+function fillSelect(id, values, current, allLabel) {
+  const sel = document.getElementById(id);
+  sel.innerHTML = `<option value="">${allLabel}</option>` + values.map(v => `<option value="${escHTML(v)}">${escHTML(v)}</option>`).join('');
+  sel.value = values.includes(current) ? current : '';
+}
+function render() {
+  document.getElementById('f-types').innerHTML = LOG_TYPES.map(t =>
+    `<button type="button" class="chip-toggle" aria-pressed="${F.types.includes(t)}" onclick="toggleType('${t}')">${t}</button>`).join('');
+  document.getElementById('f-preset').value = F.preset || '';
+  document.getElementById('f-from').value = F.from;
+  document.getElementById('f-to').value = F.to;
+  document.getElementById('f-search').value = F.search;
+  const uniq = f => [...new Set(projects.map(f).map(v => (v || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  fillSelect('f-lab', uniq(p => p.pi), F.lab, 'All');
+  fillSelect('f-client', uniq(p => p.team), F.client, 'All');
+  fillSelect('f-owner', uniq(p => p.team_member), F.owner, 'All');
+  const projSel = document.getElementById('f-project');
+  const projList = [...projects].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  projSel.innerHTML = '<option value="">All</option>' + projList.map(p => `<option value="${p.id}">${escHTML(p.name || '—')}${p.archived ? ' (archived)' : ''}</option>`).join('');
+  projSel.value = projList.some(p => p.id === F.project) ? F.project : '';
+
+  const list = filtered();
+  const tile = (label, items, sub) => `<div class="tile"><div class="t-lbl">${label}</div><div class="t-val">${fmtHrs(sum(items, l => l.hours))}h</div><div class="t-sub">${sub}</div></div>`;
+  const nE = n => `${n} entr${n === 1 ? 'y' : 'ies'}`;
+  const nP = new Set(list.map(l => l.project_id)).size;
+  document.getElementById('tiles').innerHTML =
+    tile('Total hours', list, `${nE(list.length)} · ${nP} project${nP === 1 ? '' : 's'}`) +
+    LOG_TYPES.map(t => { const it = list.filter(l => l.type === t); return tile(t, it, nE(it.length)); }).join('');
+
+  document.getElementById('s-entries').textContent = `Entries (${list.length})`;
+  document.getElementById('t-entries').innerHTML = list.length ? `<table class="q">
+    <thead><tr><th>Date</th><th>Project</th><th>Client Name · PI / LAB</th><th>Owner</th><th>Type</th><th class="num">Hours</th><th>Note</th></tr></thead>
+    <tbody>${list.map(l => { const p = l.project; return `<tr>
+      <td class="d">${fmtDate(l.log_date)}</td>
+      <td class="proj">${escHTML(p.name || '—')}${p.archived ? ' <span class="arch">(archived)</span>' : ''}</td>
+      <td>${escHTML(p.team || '')}${p.pi ? `<span class="sm">${escHTML(p.pi)}</span>` : ''}</td>
+      <td>${escHTML(p.team_member || '')}</td>
+      <td><span class="badge b-${l.type.toLowerCase()}">${l.type}</span></td>
+      <td class="num">${fmtHrs(l.hours)}h</td>
+      <td class="note">${escHTML(l.note || '')}</td></tr>`; }).join('')}</tbody>
+    <tfoot><tr><td colspan="5">${nE(list.length)}</td><td class="num">${fmtHrs(sum(list, l => l.hours))}h</td><td></td></tr></tfoot>
+  </table>` : '<div class="empty">No entries match these filters.</div>';
+}
+
+// ── CSV: the rows currently shown ──
+function exportCSV() {
+  const list = filtered();
+  const head = ['Date', 'Project', 'Client Name', 'PI / LAB / Dept. / Company', 'Owner', 'Type', 'Hours', 'Note'];
+  const rows = list.map(l => [fmtDate(l.log_date), l.project.name, l.project.team, l.project.pi, l.project.team_member, l.type, +fmtHrs(l.hours), l.note]);
+  const cell = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const csv = '\ufeff' + [head, ...rows].map(r => r.map(cell).join(',')).join('\r\n');  // BOM so Excel reads UTF-8
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `hour_log_${localISODate()}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+async function init() {
+  try {
+    await loadData();
+    document.getElementById('today-lbl').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+    document.getElementById('loading-state').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    render();
+  } catch (e) {
+    document.getElementById('loading-state').innerHTML = `<div style="color:var(--red);font-weight:600;">Could not load data</div><div style="font-size:13px;margin-top:6px;">${escHTML(e.message || e)}</div>`;
+  }
+}
+
+// ── View mode (AMIR / EILAM), shared with the other pages through localStorage ──
+const VIEW_MODES = ['AMIR', 'EILAM'];
+let viewMode = document.documentElement.dataset.mode || 'AMIR';
+function syncModeButtons() {
+  document.querySelectorAll('[data-mode-btn]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.modeBtn === viewMode)));
+}
+function setViewMode(m) {
+  if (!VIEW_MODES.includes(m) || m === viewMode) return;
+  viewMode = m;
+  document.documentElement.dataset.mode = m;
+  try { localStorage.setItem('ia-view-mode', m); } catch (e) {}
+  syncModeButtons();
+  if (document.getElementById('app').style.display !== 'none') render();
+}
+syncModeButtons();
+
+init();
+</script>
+</body>
+</html>
