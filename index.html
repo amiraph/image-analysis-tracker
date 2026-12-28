@@ -1796,6 +1796,9 @@ async function addLog(id) {
 
 // ── Delete log ──
 async function deleteLog(pid, lid) {
+  const p = projects.find(x => x.id === pid), l = (p?.logs || []).find(x => x.id === lid);
+  const detail = l ? `${fmtDate(l.log_date)} · ${fmtHrs(l.hours)}h ${l.type || 'Dev'}${l.note ? ' · ' + l.note : ''}\n` : '';
+  if (!(await uiConfirm({ title: 'Delete entry?', message: `${detail}The entry will be removed permanently.`, okText: 'Delete', danger: true }))) return;
   const { error } = await db.from('hour_logs').delete().eq('id', lid);
   if (error) { uiAlert('Error: ' + error.message); return; }
   expandedIds.add(pid); openLogIds.add(pid);
@@ -1817,6 +1820,7 @@ async function addComment(id) {
 
 // ── Delete comment ──
 async function deleteComment(pid, cid) {
+  if (!(await uiConfirm({ title: 'Delete comment?', message: 'The comment will be removed permanently.', okText: 'Delete', danger: true }))) return;
   const { error } = await db.from('comments').delete().eq('id', cid);
   if (error) { uiAlert('Error: ' + error.message); return; }
   expandedIds.add(pid); openCommentIds.add(pid);
